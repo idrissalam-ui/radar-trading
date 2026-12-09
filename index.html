@@ -165,6 +165,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="box" id="today"><p class="meta">Analyse en cours…</p></div>
     <div class="box" id="longt"><p class="meta">Analyse en cours…</p></div>
   </div>
+  <div class="box" id="buywin" style="margin-top:16px"></div>
   <h2 style="margin-top:20px">Calendrier du marché</h2>
   <div class="box" id="cal"></div>
   <p class="meta" style="margin-top:8px">Rien n'est jamais « évident » en bourse : un prix bas peut encore baisser. Cette analyse liste les raisons pour et contre, pas une certitude.</p>
@@ -452,6 +453,7 @@ function renderPlan(Z,a){
   const nCf=cf.filter(x=>x[0]).length;
   let v,cls,sub;
   if(S.src!=='demo'&&['pre','post','closed'].includes(phase())){v=phase()==='pre'?'Avant l\'ouverture':'Marché fermé';cls='wt';sub='Pas de trade hors de la séance régulière (9 h 30 – 16 h).'}
+  else if(S.src!=='demo'&&isFed(new Date())&&NY(Date.now()).m>=825&&NY(Date.now()).m<900){v='Attendre 15 h';cls='wt';sub='Annonce de la Fed (14 h) et conférence de presse (14 h 30) : le marché peut partir dans les deux sens en quelques secondes.'}
   else if(early()){v=gapPct()!=null&&Math.abs(gapPct())>=3?'Attendre 10 h':'Attendre 9 h 45';cls='wt';sub='Le début de séance est trop agité : on laisse le marché choisir sa direction.'}
   else if(ctx.nogo.length){v='Ne pas trader aujourd\'hui';cls='dn';sub=ctx.nogo[0]}
   else if(INV[S.sym]&&phase()==='late'){v='Vendre avant 16 h';cls='dn';sub='FNB inversé : ne jamais le garder après la fermeture.'}
@@ -569,7 +571,9 @@ function renderWatch(){
 /* ---------- calendrier du marché ---------- */
 const HOL=new Set(['2026-12-25','2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24']);
 const EARLY={'2026-12-24':780,'2027-11-26':780};
-const FIXED={'2026-12-09':['Décision de la Fed (14 h)','fed'],'2026-12-24':['Séance écourtée : fermeture à 13 h','idx'],'2026-12-11':['Reconstitution des indices Russell (à la clôture)','idx']};
+const FED=['2026-12-09','2027-01-27','2027-03-17','2027-04-28','2027-06-09','2027-07-28','2027-09-15','2027-11-17'];
+const isFed=d=>FED.includes(typeof d==='string'?d:dstr(d));
+const FIXED={'2026-12-24':['Séance écourtée : fermeture à 13 h','idx'],'2026-12-11':['Reconstitution des indices Russell (à la clôture)','idx']};
 const dstr=d=>d.toLocaleDateString('fr-CA');
 const isTD=d=>d.getDay()>0&&d.getDay()<6&&!HOL.has(dstr(d));
 function monthTD(y,m){const o=[];for(let d=new Date(y,m,1);d.getMonth()===m;d.setDate(d.getDate()+1))if(isTD(d))o.push(new Date(d));return o}
@@ -589,6 +593,8 @@ function calInfo(d){
   if(m===11&&d.getDate()<=20)ev.push(['Décembre : ventes à perte fiscale sur les titres perdants de l\'année, qui peuvent rebondir en janvier.','pm']);
   if((m===11&&T<=4)||(m===0&&k<=1))ev.push(['« Rallye du père Noël » (5 derniers jours de décembre et 2 premiers de janvier) : historiquement souvent positif.','tm']);
   if(FIXED[dstr(d)])ev.push(FIXED[dstr(d)]);
+  if(isFed(d))ev.push(['Décision de la Fed à 14 h, conférence de presse à 14 h 30 : pas de nouvelle position de 13 h 45 à 15 h.','fed']);
+  const nx=new Date(d);nx.setDate(nx.getDate()+1);if(isFed(nx))ev.push(['Veille de la décision de la Fed : marché souvent hésitant, volumes plus faibles.','opexw']);
   return ev;
 }
 function upcoming(n=25){const o=[];const d=new Date();d.setHours(12,0,0,0);for(let i=0;i<n;i++){const x=new Date(d);x.setDate(d.getDate()+i);if(!isTD(x))continue;
@@ -597,6 +603,7 @@ function upcoming(n=25){const o=[];const d=new Date();d.setHours(12,0,0,0);for(l
   if(T===8)o.push([x,'Début de la pression vendeuse de fin de mois (T-8 à T-4)','wt']);
   if(T===3)o.push([x,'Début du tournant du mois (historiquement favorable)','up']);
   if(FIXED[dstr(x)])o.push([x,FIXED[dstr(x)][0],'dn']);
+  if(isFed(x))o.push([x,'Décision de la Fed (14 h)','dn']);
   const nf=firstFriTD(y,m);if(nf&&dstr(nf)===dstr(x))o.push([x,'Rapport sur l\'emploi (habituellement, 8 h 30)','dn']);
   if(m===11&&T===4)o.push([x,'Début du « rallye du père Noël » (historiquement souvent positif)','up']);
   const ne=nextEarn(S.sym);if(ne&&ne.date===dstr(x))o.push([x,`Résultats de ${S.sym}`,'dn']);
@@ -609,7 +616,32 @@ function renderCal(){
 }
 
 /* ---------- day trading ou garder ---------- */
-function renderPace(){renderCal();
+function buyWindow(){
+  const days=[],d0=new Date();d0.setHours(12,0,0,0);const ne=nextEarn(S.sym),ed=ne?ne.date:null,amc=ne&&ne.hour==='amc';
+  for(let i=0;days.length<25&&i<45;i++){const x=new Date(d0);x.setDate(d0.getDate()+i);if(!isTD(x))continue;
+    const y=x.getFullYear(),m=x.getMonth(),td=monthTD(y,m),k=td.findIndex(z=>dstr(z)===dstr(x)),T=td.length-1-k;let sc=0,why=[];
+    if(T>=4&&T<=8){sc+=T===4?2:1;why.push(T===4?'dernier jour de la pression vendeuse de fin de mois':'pression vendeuse de fin de mois')}
+    if(T<=3||k<=2){sc-=1;why.push('tournant du mois, où les prix montent souvent')}
+    if(ed){const dd=Math.round((new Date(dstr(x)+'T12:00:00')-new Date(ed+'T12:00:00'))/864e5);
+      if(dd===0||dd===-1){sc-=3;why.push('juste avant les résultats')}else if(dd<0&&dd>=-5){sc-=1;why.push('quelques jours avant les résultats')}
+      else if((amc&&dd>=1&&dd<=3)||(!amc&&dd>=1&&dd<=3)){sc+=1;why.push('après les résultats : l\'incertitude est levée')}}
+    if(isFed(x)){sc-=2;why.push('jour de décision de la Fed')}else{const p=new Date(x);p.setDate(p.getDate()-1);if(isFed(p)){sc+=1;why.push('lendemain de la Fed : la décision est connue')}}
+    if(dstr(thirdFri(y,m))===dstr(x)&&[2,5,8,11].includes(m)){sc-=1;why.push('quadruple sorcellerie')}
+    if(m===8){sc-=1;why.push('septembre, historiquement le mois le plus faible')}
+    days.push({x,sc,why});
+  }
+  const best=Math.max(...days.map(d=>d.sc)),bi=days.findIndex(d=>d.sc===best);let bj=bi;while(bj+1<days.length&&days[bj+1].sc===best)bj++;
+  return {days,best,from:days[bi],to:days[bj],avoid:days.filter(d=>d.sc<=-2).slice(0,4)};
+}
+function renderBuyWin(){
+  if(INV[S.sym]){$('buywin').innerHTML='';return}
+  const w=buyWindow(),f=d=>d.x.toLocaleDateString('fr-CA',{weekday:'short',day:'numeric',month:'short'});
+  $('buywin').innerHTML=`<h3>Pour un placement : quand acheter ?</h3>
+    <p style="margin:6px 0 0">Moment historiquement le plus favorable dans les 5 prochaines semaines : <b class="up">${w.from===w.to?f(w.from):f(w.from)+' au '+f(w.to)}</b>${w.from.why.length?` (${esc(w.from.why.join(', '))})`:''}.</p>
+    ${w.avoid.length?`<p style="margin:6px 0 0"><b>À éviter :</b> ${w.avoid.map(d=>`${f(d)} (${esc(d.why.join(', '))})`).join(' · ')}.</p>`:''}
+    <p class="meta" style="margin:6px 0 0">Basé sur les tendances moyennes du calendrier (fin de mois, Fed, résultats, expirations), pas sur une prévision. Beaucoup d'investisseurs achètent aussi en 2 ou 3 fois pour ne pas tout miser sur un seul jour.</p>`;
+}
+function renderPace(){renderCal();try{renderBuyWin()}catch(e){}
   const b=S.bars,p=b.length?b[b.length-1].c:S.day?.c;if(!p){return}
   const {nogo,rng,warn}=contextChecks(),go=[],big=bigNews(),ne=nextEarn(S.sym),dd=ne?Math.ceil((new Date(ne.date+'T12:00:00')-Date.now())/864e5):null;
   if(!nogo.length){go.push('Pas de nouvelle majeure ni de résultats imminents.');if(rng!=null)go.push(`Mouvement de ${rng.toFixed(1)} % dans la journée : assez de vagues à exploiter.`)}
