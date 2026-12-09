@@ -1,6 +1,6 @@
 # Test historique — Radar Day Trading
 
-Généré le 2026-12-09 06 h 58 min 35 s (heure de Montréal).
+Généré le 2026-12-09 07 h 03 min 31 s (heure de Montréal).
 
 Données : barres de 5 minutes des 60 derniers jours de bourse (Yahoo Finance), séance régulière seulement. Entrée au prix de clôture de la barre du signal, sortie au stop, à l'objectif ou à la clôture du jour. Frais de courtage et de conversion non déduits.
 
