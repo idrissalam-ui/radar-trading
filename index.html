@@ -230,7 +230,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p><b>La méthode, en 5 étapes comme chez les pros :</b> 1) le contexte (nouvelles, résultats, Fed, secteur) dit si on trade ou non ; 2) le régime du jour (tendance haussière, baissière ou range) dit quel type de trade est permis ; 3) un signal précis doit apparaître dans ce sens ; 4) au moins 2 confirmations sur 3 (volume, MACD, force vs marché) ; 5) le risque est fixé avant d'entrer (stop ATR, 1 % du capital). Si une étape manque, l'appli dit « Attendre ».</p>
       <p>Le score technique combine les outils les plus utilisés par les traders professionnels : VWAP et ses bandes, EMA 9/21, RSI, MACD, volume relatif, cassure du range d'ouverture (15 premières minutes), force par rapport au marché (SPY), tendance du secteur et ton des nouvelles. Les stops sont placés avec l'ATR, comme le font les pros. Au-dessus de +35 : contexte favorable à l'achat. Sous −35 : favorable à la vente. Entre les deux : attendre.</p>
       <p>Les barres se construisent à partir des transactions reçues en direct : il faut environ 15 barres avant le premier verdict. Garde l'appli ouverte dès l'ouverture (9 h 30).</p>
-      <p>Une grosse nouvelle (résultats, rachat, enquête, rétrogradation, Fed) ou une nouvelle politique (Maison-Blanche, Trump, Congrès, contrôles d'exportation, Chine, tarifs, sanctions, conflits) déclenche l'alerte en haut : les indicateurs deviennent alors moins fiables.</p>
+      <p>Une grosse nouvelle (résultats, rachat, enquête, rétrogradation, Fed), une grosse nouvelle crypto (krach, piratage, interdiction : elle peut secouer la techno même si tu n'achètes pas de crypto) ou une nouvelle politique (Maison-Blanche, Trump, Congrès, contrôles d'exportation, Chine, tarifs, sanctions, conflits) déclenche l'alerte en haut : les indicateurs deviennent alors moins fiables.</p>
       <p class="meta" style="margin:0">Outil d'aide à la décision, pas un conseil financier. Fixe toujours un stop.</p>
     </div>
     <h2 style="margin-top:20px">À savoir au Canada</h2>
@@ -263,13 +263,15 @@ const NY=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZon
 const session=t=>{const {wd,m}=NY(t);if(wd==='Sat'||wd==='Sun')return 'Fin de semaine';return m<570?'Avant ouverture':m>=960?'Après fermeture':'Pendant la séance'};
 const BIG=/(earnings|quarterly results|guidance|forecast|acqui|merger|buyout|takeover|fda|sec |probe|investigat|lawsuit|sues|downgrade|upgrade|bankrupt|recall|ceo |resign|stock split|halt|offering|tariff|federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll)/i;
 const POL=/(trump|white house|administration|government stake|equity stake|executive order|export control|export ban|export rule|chip ban|china|beijing|taiwan|sanction|embargo|tariff|trade war|trade deal|congress|senate|house committee|lawmakers|testif|hearing|commerce department|commerce secretary|antitrust|\bdoj\b|justice department|\bftc\b|regulator|chips act|subsid|national security|war\b|missile|strike on|invasion|shutdown|debt ceiling|opec|oil price)/i;
+const CRYPTO=/(bitcoin|\bbtc\b|crypto|ether(eum)?\b|stablecoin|tether|binance|coinbase|microstrategy|strategy inc|digital asset)/i;
+const CRYPTO_BIG=/(crash|plunge|tumble|plummet|sink|soar|surge|record|hack|exploit|collapse|bankrupt|liquidat|ban\b|crackdown|\bsec\b|etf|reserve|default|depeg)/i;
 const isBig=t=>BIG.test(t)||POL.test(t);
 const MACRO=/(federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll|tariff|recession|treasury yields)/i;
 const POS=/\b(beat|beats|tops|surge|surges|soar|soars|jump|jumps|rall(y|ies)|upgrade[sd]?|raises?|record|strong|approv(al|es|ed)|wins?|partnership|buyback|outperform|bullish|boost|gains?|higher|rebound)\b/gi;
 const NEG=/\b(miss|misses|missed|plunge[sd]?|falls?|drops?|slump|downgrade[sd]?|cuts?|lawsuit|sues|probe|investigation|recall|weak|warns?|warning|lower|loss|bearish|layoffs?|fraud|halt|declines?|sinks?|tumble[sd]?|slides?|crash)\b/gi;
 const tone=t=>{const p=(t.match(POS)||[]).length,n=(t.match(NEG)||[]).length;return p+n?Math.max(-.8,Math.min(.8,(p-n)/(p+n)*.6)):0};
 
-let S={sym:'NVDA',src:'fh',tf:1,bars:[],news:[],seen:new Set(),ws:null,timers:[],prevClose:null,last:null,lastTrade:0,peers:[],pq:{},earn:null,spy:null,met:null,reco:null,day:null};
+let S={sym:'NVDA',src:'fh',tf:1,bars:[],news:[],seen:new Set(),ws:null,timers:[],prevClose:null,last:null,lastTrade:0,peers:[],pq:{},earn:null,spy:null,btc:null,met:null,reco:null,day:null};
 $('sens').value=ls.get('sens')||'normal';$('rr').value=ls.get('rr')||'1.5';
 $('sens').onchange=()=>{ls.set('sens',$('sens').value);render()};$('rr').onchange=()=>{ls.set('rr',$('rr').value);render()};
 let rz=0;$('resetj').onclick=()=>{if(!rz){rz=1;$('resetmsg').textContent='Touche encore pour confirmer.';setTimeout(()=>{rz=0;$('resetmsg').textContent=''},4000);return}
@@ -417,7 +419,9 @@ function contextChecks(){
   if(done.length>=3&&done.filter(x=>x.res==='réussi').length/done.length<.4)nogo.push('Les signaux échouent souvent aujourd\'hui : le marché est désordonné.');
   const sr=sectRank(),mySe=sectOf(S.sym),myR=sr.find(x=>x.e===mySe);
   const warn0=myR&&myR.rs<=-1.5&&sr[0]&&sr[0].rs>=0.5?[`Rotation : le secteur ${myR.name.toLowerCase()} est délaissé aujourd'hui (${myR.rs.toFixed(1)} pt vs marché), l'argent va vers ${sr[0].name.toLowerCase()}. Regarde plutôt « Le meilleur titre maintenant ».`]:[];
-  const warn=[...warn0,...calInfo(new Date()).filter(([,k])=>k==='qw'||k==='opex'||k==='fed'||k==='idx').map(([t])=>t)];
+  const cw=[];if(S.btc!=null&&Math.abs(S.btc)>=5)cw.push(`Crypto très agitée (bitcoin ${S.btc>=0?'+':''}${S.btc.toFixed(1)} %) : ${S.btc<0?'signe de fuite du risque, prudence sur la techno et les titres spéculatifs':'appétit pour le risque élevé, mouvements brusques possibles'}.`);
+  if(S.news.some(n=>n.cr&&n.big&&Date.now()-n.at<12*3600e3))cw.push('Grosse nouvelle crypto récente : peut faire bouger la techno et tout le marché.');
+  const warn=[...warn0,...cw,...calInfo(new Date()).filter(([,k])=>k==='qw'||k==='opex'||k==='fed'||k==='idx').map(([t])=>t)];
   const g=gapPct();if(g!=null&&Math.abs(g)>=3)warn.push(`Gros écart à l'ouverture (${g>0?'+':''}${g.toFixed(1)} % vs hier) : attendre 10 h que la direction se confirme.`);
   if(S.spy!=null&&S.spy<=-1)warn.push(`Le marché recule (S&P 500 ${S.spy.toFixed(1)} %) : les achats sont plus risqués, sauf titre nettement plus fort que le marché.`);
   const ph=phase();if(ph==='lunch')warn.push('Creux du midi (11 h 30 – 13 h 30) : volume faible, faux signaux fréquents. Il faut 3 confirmations sur 3.');
@@ -665,7 +669,7 @@ function render(){try{renderExt()}catch(e){}
 const bigWin=()=>(['Mon','Sat','Sun'].includes(NY(Date.now()).wd)?66:18)*3600e3;
 function bigNews(){const lim=Date.now()-bigWin();return S.news.filter(n=>n.big&&n.at>lim).sort((a,b)=>b.at-a.at)[0]||null}
 function alertBar(big){const al=$('alert');if(!big){al.className='alert';return}
-  al.className='alert on'+(big.s>0?' pos':'');al.textContent=`${big.pol?'Nouvelle politique':'Grosse nouvelle'}${big.who?' ('+big.who+')':big.mkt?' (marché)':''} · ${session(big.at)} ${hm(big.at)} : ${big.title}`}
+  al.className='alert on'+(big.s>0?' pos':'');al.textContent=`${big.pol?'Nouvelle politique':big.cr?'Nouvelle crypto (impact marché)':'Grosse nouvelle'}${big.who?' ('+big.who+')':big.mkt?' (marché)':''} · ${session(big.at)} ${hm(big.at)} : ${big.title}`}
 function nextEarn(s){return (S.earn||[]).filter(e=>e.symbol===s).sort((a,b)=>a.date<b.date?-1:1)[0]}
 function renderSector(){
   $('sech').textContent=S.peers.length?`Le secteur aujourd'hui`:'Secteur : aucun titre choisi';
@@ -716,7 +720,7 @@ function renderNews(){
   if(!list.length){$('news').innerHTML='<li><span></span><span class="t">Aucune nouvelle pour l\'instant.</span></li>';return}
   $('news').innerHTML=list.map(n=>{const c=n.s>.15?['up','Positif']:n.s<-.15?['dn','Négatif']:['wt','Neutre'];
     const h=/^https:\/\//.test(n.url||'')?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title);
-    return `<li class="${n.big?'bign':''}"><span class="tag ${c[0]}">${n.big?(n.pol?'Politique · ':'Grosse · '):''}${c[1]}</span><div>${h}<div class="t">${n.who?'<b>'+esc(n.who)+'</b> · ':n.mkt?'Marché · ':''}${session(n.at)} · ${new Date(n.at).toLocaleDateString('fr-CA',{weekday:'short',day:'numeric'})} ${hm(n.at)} · ${esc(n.src)}</div></div></li>`}).join('');
+    return `<li class="${n.big?'bign':''}"><span class="tag ${c[0]}">${n.big?(n.pol?'Politique · ':n.cr?'Crypto · ':'Grosse · '):''}${c[1]}</span><div>${h}<div class="t">${n.who?'<b>'+esc(n.who)+'</b> · ':n.mkt?'Marché · ':''}${session(n.at)} · ${new Date(n.at).toLocaleDateString('fr-CA',{weekday:'short',day:'numeric'})} ${hm(n.at)} · ${esc(n.src)}</div></div></li>`}).join('');
 }
 
 /* ---------- barres à partir des transactions ---------- */
@@ -819,9 +823,10 @@ async function quote(){
 }
 const ymd=d=>d.toLocaleDateString('fr-CA');
 function addNews(n,mkt,who){const id=(who||'')+n.id+n.headline;if(S.seen.has(id))return;S.seen.add(id);const t=(n.headline||'')+' '+(n.summary||'');
-  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:isBig(n.headline||''),pol:POL.test(n.headline||''),mkt,who})}
+  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:isBig(n.headline||'')||(CRYPTO.test(n.headline||'')&&CRYPTO_BIG.test(n.headline||'')),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
 const add=addNews;
 async function peerQuotes(){try{const q=await get('/quote',{symbol:'SPY'});if(q&&q.c)S.spy=q.dp}catch(e){}
+  try{const q=await get('/quote',{symbol:'BINANCE:BTCUSDT'});if(q&&q.c&&q.pc)S.btc=q.dp??(q.c-q.pc)/q.pc*100}catch(e){}
   for(const p of S.peers){try{const q=await get('/quote',{symbol:p});if(q&&q.c)S.pq[p]={c:q.c,dp:q.dp}}catch(e){}}renderSector();render()}
 async function peerNews(){const to=new Date(),from=new Date(Date.now()-3*864e5);
   for(const p of S.peers){try{const r=await get('/company-news',{symbol:p,from:ymd(from),to:ymd(to)});(r||[]).slice(0,15).forEach(n=>addNews(n,false,p))}catch(e){}}
@@ -835,12 +840,13 @@ async function fundamentals(){
   renderPace()}
 async function news(){
   try{const to=new Date(),from=new Date(Date.now()-2*864e5);
-    const [co,gen]=await Promise.all([get('/company-news',{symbol:S.sym,from:ymd(new Date(Date.now()-3*864e5)),to:ymd(to)}),get('/news',{category:'general'})]);
+    const [co,gen,cry]=await Promise.all([get('/company-news',{symbol:S.sym,from:ymd(new Date(Date.now()-3*864e5)),to:ymd(to)}),get('/news',{category:'general'}),get('/news',{category:'crypto'}).catch(()=>[])]);
+    (cry||[]).filter(n=>CRYPTO_BIG.test(n.headline||'')).slice(0,8).forEach(n=>addNews(n,true));
 
     (co||[]).slice(0,40).forEach(n=>add(n,false));
     const mine=[S.sym,...S.peers];
     (gen||[]).forEach(n=>{const rel=String(n.related||'').split(/[,\s]+/).filter(Boolean),hit=rel.find(r=>mine.includes(r)),h=n.headline||'';
-      if(hit)addNews(n,false,hit===S.sym?undefined:hit);else if(MACRO.test(h)||POL.test(h)){addNews(n,true);const x=S.news[S.news.length-1];if(x&&x.mkt&&x.title===h&&(BIG.test(h)||POL.test(h)))x.big=true}});
+      if(hit)addNews(n,false,hit===S.sym?undefined:hit);else if(MACRO.test(h)||POL.test(h)||(CRYPTO.test(h)&&CRYPTO_BIG.test(h))){addNews(n,true);const x=S.news[S.news.length-1];if(x&&x.mkt&&x.title===h&&(BIG.test(h)||POL.test(h)||CRYPTO_BIG.test(h)))x.big=true}});
     renderNews();render()}catch(e){status(e.message)}
 }
 function status(t){$('stat').textContent=t}
