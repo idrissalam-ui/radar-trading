@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612091420">
+<meta name="appv" content="202612091431">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -765,7 +765,7 @@ function render(){try{renderExt()}catch(e){}$('dtitle').textContent='Analyse dé
 const bigWin=()=>(['Mon','Sat','Sun'].includes(NY(Date.now()).wd)?66:18)*3600e3;
 function bigNews(){const lim=Date.now()-bigWin();return S.news.filter(n=>n.big&&n.at>lim).sort((a,b)=>b.at-a.at)[0]||null}
 function alertBar(big){const al=$('alert');if(!big){al.className='alert';return}
-  al.className='alert on'+(big.s>0?' pos':'');al.textContent=`${big.pol?'Nouvelle politique':big.cr?'Nouvelle crypto (impact marché)':'Grosse nouvelle'}${big.who?' ('+big.who+')':big.mkt?' (marché)':''} · ${session(big.at)} ${hm(big.at)} : ${big.title}`}
+  al.className='alert on'+(big.s>0?' pos':'');const tx=`${big.pol?'Nouvelle politique':big.cr?'Nouvelle crypto (impact marché)':'Grosse nouvelle'}${big.who?' ('+big.who+')':big.mkt?' (marché)':''} · ${session(big.at)} ${hm(big.at)} : ${big.title}`;const ok=/^https:\/\//.test(big.url||'');al.innerHTML=ok?`<a href="${esc(big.url)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">${esc(tx)}</a> <span style="white-space:nowrap">· Lire ›</span>`:esc(tx)}
 function nextEarn(s){return (S.earn||[]).filter(e=>e.symbol===s).sort((a,b)=>a.date<b.date?-1:1)[0]}
 function renderSector(){
   $('sech').textContent=S.peers.length?`Le secteur aujourd'hui`:'Secteur : aucun titre choisi';
