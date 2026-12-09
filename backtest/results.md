@@ -1,12 +1,12 @@
 # Test historique — Radar Day Trading
 
-Généré le 2026-12-09 13 h 49 min 01 s (heure de Montréal).
+Généré le 2026-12-09 13 h 51 min 36 s (heure de Montréal).
 
 Données : barres de 5 minutes des 60 derniers jours de bourse (Yahoo Finance), séance régulière seulement. Entrée au prix de clôture de la barre du signal, sortie au stop, à l'objectif ou à la clôture du jour. Frais de courtage et de conversion non déduits.
 
 ## MU
 
-Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -21.21 %.
+Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -21.08 %.
 
 ### Selon les réglages
 
@@ -58,21 +58,21 @@ Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -21.21 %.
 
 ## NVDA
 
-Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -38.15 %.
+Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -38.20 %.
 
 ### Selon les réglages
 
 | | Signaux | Réussite | Gain moyen | Perte moyenne | Total (somme des trades) |
 |---|---|---|---|---|---|
-| prudent, objectif 1× | 69 | 55 % | +0.64 % | -0.39 % | +12.22 % |
-| prudent, objectif 1,5× | 60 | 48 % | +0.79 % | -0.41 % | +10.27 % |
-| prudent, objectif 2× | 60 | 45 % | +0.92 % | -0.41 % | +11.20 % |
-| normal, objectif 1× | 72 | 54 % | +0.63 % | -0.38 % | +11.92 % |
-| normal, objectif 1,5× | 64 | 47 % | +0.77 % | -0.40 % | +9.47 % |
-| normal, objectif 2× | 63 | 44 % | +0.89 % | -0.40 % | +10.89 % |
-| agressif, objectif 1× | 89 | 52 % | +0.64 % | -0.36 % | +13.83 % |
-| agressif, objectif 1,5× | 79 | 43 % | +0.77 % | -0.38 % | +9.26 % |
-| agressif, objectif 2× | 79 | 42 % | +0.88 % | -0.38 % | +11.46 % |
+| prudent, objectif 1× | 69 | 55 % | +0.64 % | -0.39 % | +12.30 % |
+| prudent, objectif 1,5× | 60 | 48 % | +0.79 % | -0.41 % | +10.35 % |
+| prudent, objectif 2× | 60 | 45 % | +0.92 % | -0.41 % | +11.28 % |
+| normal, objectif 1× | 72 | 54 % | +0.63 % | -0.38 % | +12.00 % |
+| normal, objectif 1,5× | 64 | 47 % | +0.77 % | -0.40 % | +9.55 % |
+| normal, objectif 2× | 63 | 44 % | +0.89 % | -0.40 % | +10.97 % |
+| agressif, objectif 1× | 89 | 52 % | +0.64 % | -0.36 % | +13.91 % |
+| agressif, objectif 1,5× | 79 | 43 % | +0.77 % | -0.37 % | +9.34 % |
+| agressif, objectif 2× | 79 | 42 % | +0.88 % | -0.38 % | +11.54 % |
 
 ### Achats seulement (sans vente à découvert, comme dans un REER)
 
@@ -93,7 +93,7 @@ Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -38.15 %.
 | | Signaux | Réussite | Gain moyen | Perte moyenne | Total (somme des trades) |
 |---|---|---|---|---|---|
 | Repli sur le VWAP en tendance haussière | 22 | 41 % | +0.58 % | -0.43 % | -0.44 % |
-| Rejet du VWAP en tendance baissière | 35 | 54 % | +0.92 % | -0.42 % | +10.67 % |
+| Rejet du VWAP en tendance baissière | 35 | 54 % | +0.92 % | -0.42 % | +10.75 % |
 | Excès en haut de tendance : prendre ses profits | 1 | 100 % | +0.33 % | +0.00 % | +0.33 % |
 | Capitulation (risqué, contre la tendance) | 1 | 0 % | +0.00 % | -0.22 % | -0.22 % |
 | Haut de range, retour vers le VWAP | 1 | 0 % | +0.00 % | -0.27 % | -0.27 % |
@@ -105,13 +105,13 @@ Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -38.15 %.
 |---|---|---|---|---|---|
 | 11 h | 21 | 33 % | +0.99 % | -0.63 % | -1.84 % |
 | 12 h | 10 | 80 % | +0.83 % | -0.24 % | +6.16 % |
-| 13 h | 12 | 58 % | +0.42 % | -0.24 % | +1.77 % |
+| 13 h | 12 | 58 % | +0.42 % | -0.22 % | +1.85 % |
 | 14 h | 8 | 38 % | +1.72 % | -0.33 % | +3.53 % |
 | 15 h | 13 | 38 % | +0.29 % | -0.20 % | -0.15 % |
 
 ## AMD
 
-Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -16.63 %.
+Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -16.71 %.
 
 ### Selon les réglages
 
@@ -163,7 +163,7 @@ Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : -16.63 %.
 
 ## SOXS
 
-Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : +3.04 %.
+Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : +2.98 %.
 
 ### Selon les réglages
 
@@ -215,7 +215,7 @@ Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : +3.04 %.
 
 ## SQQQ
 
-Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : +13.49 %.
+Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : +13.56 %.
 
 ### Selon les réglages
 
@@ -228,8 +228,8 @@ Période : 2026-09-16 au 2026-12-09. Simplement garder le titre : +13.49 %.
 | normal, objectif 1,5× | 60 | 47 % | +1.42 % | -0.84 % | +12.75 % |
 | normal, objectif 2× | 55 | 45 % | +1.80 % | -0.80 % | +21.03 % |
 | agressif, objectif 1× | 94 | 49 % | +1.03 % | -0.75 % | +11.36 % |
-| agressif, objectif 1,5× | 87 | 37 % | +1.27 % | -0.71 % | +1.44 % |
-| agressif, objectif 2× | 81 | 37 % | +1.49 % | -0.68 % | +9.94 % |
+| agressif, objectif 1,5× | 87 | 37 % | +1.26 % | -0.71 % | +1.38 % |
+| agressif, objectif 2× | 81 | 37 % | +1.49 % | -0.68 % | +9.87 % |
 
 ### Achats seulement (sans vente à découvert, comme dans un REER)
 
