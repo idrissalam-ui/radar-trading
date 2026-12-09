@@ -125,9 +125,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </div></section>
 
 <section class="band" style="padding-bottom:0"><div class="wrap">
-  <h2>Le meilleur titre maintenant</h2>
-  <p class="meta" style="margin:-4px 0 8px">Le même plan de trade, appliqué en direct à tes titres, aux FNB inversés et aux titres qui bougent le plus. Touche un titre pour l'ouvrir. <span id="rkinfo"></span></p>
+  <h2>Classement des titres</h2>
+  <p class="meta" style="margin:-4px 0 8px">Du plus intéressant au moins intéressant en ce moment. Le même plan de trade, appliqué en direct à tes titres, aux FNB inversés et aux titres qui bougent le plus. Touche un titre pour l'ouvrir. <span id="rkinfo"></span></p>
   <ul class="rk" id="rank"><li><span class="d">Chargement…</span></li></ul>
+  <button type="button" id="rkmore" style="margin-top:8px;width:100%">Voir les autres titres</button>
 </div></section>
 
 <section class="band" style="padding-bottom:0"><div class="wrap"><h2 id="dtitle" style="border-top:1px solid var(--line);padding-top:18px">Analyse détaillée</h2><p class="meta" style="margin:-4px 0 0">Le titre affiché ici change quand tu touches un titre plus haut.</p></div></section>
@@ -306,6 +307,7 @@ $('wake').onclick=()=>{if(wl&&!wl.released){wl.release();wl=null}else wakeOn()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
   if(wl&&wl.released)wakeOn();
   if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news();backfillAll()}});
+$('rkmore').onclick=()=>{S.rkAll=!S.rkAll;renderRank()};
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
@@ -909,18 +911,21 @@ function renderAction(list){
       <div class="meta" style="color:var(--ink)">${n!=null?`Taille : <b>${n} action(s)</b> · perte max ≈ ${f2(n*per)} $`:'Entre ton capital dans Réglages pour la taille de position.'} · Place ton stop dès l'achat.</div>
       <button type="button" data-go="${esc(top.sym)}" class="actb">Voir l'analyse de ${esc(top.sym)}</button>`}
   else{cls='';h=`<div class="at">Aucun achat pour l'instant</div><div>${watch?`À surveiller : <b>${esc(watch.sym)}</b> — ${esc(watch.v)}${watch.reg==='up'?` (repli visé vers ${f2(watch.lv)} $)`:''}.`:'Aucun titre ne donne de signal. Attendre est aussi une décision.'}</div>${watch?`<button type="button" data-go="${esc(watch.sym)}" class="actb">Voir ${esc(watch.sym)}</button>`:''}`}
+  const me=list.find(x=>x.sym===S.sym);if(me&&(!top||top.sym!==S.sym))h+=`<div class="evs"><div><b>${esc(S.sym)}</b> (affiché plus bas) : <span class="${me.cls}">${esc(mb?'pause, comme tout le marché':me.v)}</span> <button type="button" class="lnk" id="godet" style="min-height:28px;text-decoration:underline">voir le détail</button></div></div>`;
   const m=NY(Date.now()).m,evs=todayEvents().filter(e=>e.to>m);
   if(evs.length&&S.src!=='demo')h+=`<div class="evs">${evs.map(e=>`<div>${e.from<=m?'🔴':'⚠'} <b>${e.from<=m?'En cours':e.t>m?'Dans '+(e.t-m>=60?Math.floor((e.t-m)/60)+' h '+String((e.t-m)%60).padStart(2,'0'):(e.t-m)+' min'):'Maintenant'}</b> · ${esc(e.label)}${e.scope==='s'?' <span class="meta">(ce titre)</span>':''} · pause ${hhmm(e.from)}–${hhmm(e.to)} · revoir à ${esc(e.review)}</div>`).join('')}</div>`;
-  el.className='act '+cls;el.innerHTML=h;
+  el.className='act '+cls;el.innerHTML=h;const gd=$('godet');if(gd)gd.onclick=()=>$('dtitle').scrollIntoView({behavior:'smooth'});
 }
 function renderRank(){
   const list=[S.sym,...rankList()].map(evalSym).sort((a,b)=>b.sc-a.sc);
   try{renderAction(list)}catch(e){}
   const ready=list.filter(x=>x.reg).length;
   $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(['pre','post','closed'].includes(phase())?' Hors séance : classement de la dernière séance régulière.':'');
-  $('rank').innerHTML=list.slice(0,8).map((x,i)=>`<li data-go="${esc(x.sym)}" class="${i===0&&x.cls==='up'?'top':''}"><span><span class="s">${esc(x.sym)}</span>${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
+  S.rkAll=S.rkAll||false;const shown=S.rkAll?list:list.slice(0,3);
+  $('rank').innerHTML=shown.map((x,i)=>`<li data-go="${esc(x.sym)}" class="${i===0&&x.cls==='up'?'top':''}"><span><span class="s">${esc(x.sym)}</span>${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
     <span class="num ${x.q&&x.q.dp>=0?'up':'dn'}">${x.q&&x.q.dp!=null?(x.q.dp>=0?'+':'')+x.q.dp.toFixed(2)+' %':''}</span>
     <span class="d"><b class="${x.cls}">${esc(x.v)}</b>${x.det?' · '+esc(x.det):''}${x.rs!=null?` · vs marché ${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt`:''}</span></li>`).join('')||'<li><span class="d">Aucun titre à analyser.</span></li>';
+  $('rkmore').style.display=list.length>3?'':'none';$('rkmore').textContent=S.rkAll?'Afficher seulement les 3 premiers':`Voir les ${list.length-3} autres titres`;
 }
 
 /* ---------- Finnhub ---------- */
