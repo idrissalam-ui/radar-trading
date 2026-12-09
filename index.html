@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612091728">
+<meta name="appv" content="202612091735">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -103,6 +103,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
 <div class="alert" id="alert" role="alert"></div>
+<div id="dlg" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px">
+  <form id="dlgf" style="background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(380px,100%);display:grid;gap:10px">
+    <b id="dlgt" style="font-size:18px"></b>
+    <label class="meta">Prix réel ($)<input id="dlgpx" inputmode="decimal" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-top:4px"></label>
+    <label class="meta">Nombre d'actions<input id="dlgq" inputmode="numeric" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-top:4px"></label>
+    <label class="meta" id="dlgstopl">Stop ($, facultatif)<input id="dlgstop" inputmode="decimal" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-top:4px"></label>
+    <div style="display:flex;gap:8px"><button type="submit" style="flex:1;background:var(--co);color:#fff;border:0">Confirmer</button><button type="button" id="dlgx" style="flex:1">Annuler</button></div>
+  </form></div>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b1020;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.3)"></div>
 
 <style>
@@ -141,6 +149,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="act" id="act"><div class="at">Analyse en cours…</div></div>
   <h2 style="margin-top:18px">Mes positions</h2>
   <ul class="news" id="pos"></ul>
+  <p id="trstats" style="margin:6px 0 0"></p>
   <form class="addrow" id="posf"><input id="psym" placeholder="Symbole" aria-label="Symbole" style="max-width:110px"><input id="ppx" inputmode="decimal" placeholder="Prix d'achat" aria-label="Prix d'achat"><input id="pq" inputmode="numeric" placeholder="Qté" aria-label="Quantité" style="max-width:80px"><select id="pkind" aria-label="Type" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"><option value="day">Day trading</option><option value="long">Placement</option></select><button type="submit">Ajouter</button></form>
   <p class="meta" style="margin:6px 0 0">L'appli surveille tes positions : « Vendre tout » en rouge (stop touché, fin de séance, grosse nouvelle négative, signal de vente) ou « Vendre la moitié » en orange (objectif atteint pendant une forte tendance, excès en haut de tendance). Après « Moitié vendue », le stop passe à ton prix d'achat : le reste ne peut plus perdre. Les positions restent seulement sur ce téléphone.</p>
 </div></section>
@@ -337,10 +346,13 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   if(wl&&wl.released)wakeOn();
   if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news();backfillAll()}});
 $('rkmore').onclick=()=>{S.rkAll=!S.rkAll;renderRank()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[data-sold],[data-halfsold]');if(!b)return;e.stopPropagation();
-  if(b.dataset.bought){const o=JSON.parse(b.dataset.bought);setPos([...getPos(),{...o,kind:'day',at:Date.now()}]);subscribeAll();toast(`✓ Achat de ${o.sym} enregistré (${o.q||'?'} action(s) à ${f2(o.p)}). L'appli surveille ton stop à ${f2(o.stop)}.`);$('pos').scrollIntoView({behavior:'smooth',block:'center'})}
-  else if(b.dataset.halfsold!=null){const P=getPos(),p=P[+b.dataset.halfsold];if(!p)return;p.q=Math.max(0,Math.floor((p.q||0)/2));p.half=true;p.stop=p.p;p.tgt=null;setPos(P);toast(`✓ Moitié de ${p.sym} vendue. Il reste ${p.q} action(s), stop remonté à ${f2(p.p)}.`)}
-  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;P.splice(i,1);setPos(P);const px=lastPx(p.sym);toast(`✓ Vente de ${p.sym} enregistrée${px!=null?` (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %)`:''}. Position retirée.`)}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[data-sold],[data-halfsold],[data-edit]');if(!b)return;e.stopPropagation();
+  if(b.dataset.bought){const o=JSON.parse(b.dataset.bought);openDlg(`Achat de ${o.sym} : prix et quantité réels`,o.p,o.q,o.stop,(px,q,st)=>{const d=px-o.p;setPos([...getPos(),{...o,p:px,q,stop:st||+(o.stop+d).toFixed(2),tgt:+(o.tgt+d).toFixed(2),kind:'day',at:Date.now()}]);subscribeAll();toast(`✓ Achat de ${o.sym} enregistré : ${q} action(s) à ${f2(px)}.`);$('pos').scrollIntoView({behavior:'smooth',block:'center'})})}
+  else if(b.dataset.edit!=null){const P=getPos(),p=P[+b.dataset.edit];if(!p)return;openDlg(`Modifier ${p.sym}`,p.p,p.q,p.stop||null,(px,q,st)=>{p.p=px;p.q=q;p.stop=st;setPos(P);toast(`✓ ${p.sym} modifié.`)})}
+  else if(b.dataset.halfsold!=null){const P=getPos(),i=+b.dataset.halfsold,p=P[i];if(!p)return;openDlg(`Vente partielle de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),Math.floor((p.q||0)/2),undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q,at:Date.now(),kind:p.kind});p.q=Math.max(0,(p.q||0)-q);p.half=true;p.stop=p.p;p.tgt=null;if(p.q<=0)P.splice(i,1);setPos(P);toast(`✓ ${q} action(s) de ${p.sym} vendue(s) à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %). Stop remonté à ${f2(p.p)}.`)})}
+  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;openDlg(`Vente de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),p.q,undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q:q||p.q,at:Date.now(),kind:p.kind});if(q&&q<p.q){p.q-=q}else P.splice(i,1);setPos(P);toast(`✓ Vente de ${p.sym} enregistrée à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %).`)})}},true);
+$('dlgx').onclick=()=>{$('dlg').style.display='none'};
+$('dlgf').onsubmit=e=>{e.preventDefault();const px=num($('dlgpx').value),q=parseInt($('dlgq').value)||0,st=num($('dlgstop').value);if(!(px>0))return;$('dlg').style.display='none';dlgOk&&dlgOk(px,q,st>0?st:null)};
 $('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,''),p=parseFloat($('ppx').value.replace(',','.'));if(!sym||!(p>0))return;
   const kind=$('pkind').value,q=parseInt($('pq').value)||0;toast(`✓ Position ${sym} ajoutée.`);setPos([...getPos(),{sym,p,q,kind,at:Date.now(),stop:kind==='day'?+(p*0.98).toFixed(2):null,tgt:kind==='day'?+(p*1.03).toFixed(2):null}]);$('psym').value=$('ppx').value=$('pq').value='';subscribeAll()};
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
@@ -956,6 +968,13 @@ function renderAction(list){
 }
 /* ---------- mes positions ---------- */
 let toastT;function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',3500)}
+let dlgOk=null;
+function openDlg(t,px,q,stop,ok){$('dlgt').textContent=t;$('dlgpx').value=px!=null?(+px).toFixed(2):'';$('dlgq').value=q||'';$('dlgstopl').style.display=stop===undefined?'none':'';$('dlgstop').value=stop?(+stop).toFixed(2):'';dlgOk=ok;$('dlg').style.display='flex';setTimeout(()=>$('dlgpx').select(),50)}
+const num=v=>parseFloat(String(v).replace(',','.').replace(/\s/g,''));
+const getTr=()=>{try{return JSON.parse(ls.get('trades')||'[]')}catch(e){return []}};
+function addTr(t){const T=getTr();T.push(t);ls.set('trades',JSON.stringify(T.slice(-500)))}
+function trStats(){const T=getTr();if(!T.length)return '';const pl=T.reduce((a,t)=>a+(t.sell-t.buy)*t.q,0),inv=T.reduce((a,t)=>a+t.buy*t.q,0),w=T.filter(t=>t.sell>t.buy).length;
+  return `Mes résultats réels : ${T.length} vente(s) · <b class="${pl>=0?'up':'dn'}">${pl>=0?'+':''}${f2(pl)} $</b> (${inv?(pl>=0?'+':'')+(pl/inv*100).toFixed(2)+' %':'—'}) · ${Math.round(w/T.length*100)} % gagnantes`}
 const getPos=()=>{try{return JSON.parse(ls.get('pos')||'[]')}catch(e){return []}};
 const setPos=p=>{ls.set('pos',JSON.stringify(p));renderRank()};
 function lastPx(sym){if(sym===S.sym&&S.src!=='demo'&&['post','closed'].includes(phase())&&S.day&&S.day.c)return S.day.c;const b=sym===S.sym?S.bars:S.mb[sym];if(b&&b.length)return b[b.length-1].c;return S.wq[sym]?.c??null}
@@ -972,10 +991,10 @@ function sellCheck(p){
   return null;
 }
 function renderPos(){
-  const P=getPos(),el=$('pos');if(!el)return;
+  const P=getPos(),el=$('pos');if(!el)return;$('trstats').innerHTML=trStats();
   el.innerHTML=P.length?P.map((p,i)=>{const px=lastPx(p.sym),pl=px!=null?(px-p.p)/p.p*100:null,sc=sellCheck(p);
     return `<li class="${sc?(sc[2]==='half'?'half':'sell'):''}"><span class="tag ${pl==null?'wt':pl>=0?'up':'dn'}">${pl==null?'…':(pl>=0?'+':'')+pl.toFixed(2)+' %'}</span><div><b>${esc(p.sym)}</b> · ${p.q||'?'} action(s) à ${f2(p.p)} · ${p.kind==='day'?'day trading':'placement'}${sc?(sc[2]==='half'?' <span class="halfb">● Vendre la moitié</span>':' <span class="sellb">● Vendre tout</span>'):''}
-      <button type="button" class="x" data-sold="${i}">Vendu</button>${sc&&sc[2]==='half'?`<button type="button" class="x" data-halfsold="${i}">Moitié vendue</button>`:''}<div class="t">${px!=null?'Prix actuel '+f2(px)+' · ':''}${p.stop?'stop '+f2(p.stop):'pas de stop'}${p.tgt?' · objectif '+f2(p.tgt):''}${sc?' · <b class="dn">'+esc(sc[0])+'</b> : '+esc(sc[1]):''}</div></div></li>`}).join(''):'<li><span></span><span class="t">Aucune position. Quand tu achètes, touche « J\'ai acheté » dans l\'encadré du haut, ou ajoute-la ici.</span></li>';
+      <button type="button" class="x" data-sold="${i}">Vendu</button><button type="button" class="x" data-edit="${i}">Modifier</button>${sc&&sc[2]==='half'?`<button type="button" class="x" data-halfsold="${i}">Moitié vendue</button>`:''}<div class="t">${px!=null?'Prix actuel '+f2(px)+' · ':''}${p.stop?'stop '+f2(p.stop):'pas de stop'}${p.tgt?' · objectif '+f2(p.tgt):''}${sc?' · <b class="dn">'+esc(sc[0])+'</b> : '+esc(sc[1]):''}</div></div></li>`}).join(''):'<li><span></span><span class="t">Aucune position. Quand tu achètes, touche « J\'ai acheté » dans l\'encadré du haut, ou ajoute-la ici.</span></li>';
 }
 function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(ls.get('riskp')||'1');const q=S.wq[sym];
   const half=sym===S.sym?contextChecks().half:!!(q&&q.pc&&(q.h-q.l)/q.pc*100>=6);const rp=base/(half?2:1),per=Math.abs(g.p-g.stop);
