@@ -150,7 +150,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <form class="addrow" id="addf"><input id="addsym" placeholder="Ajouter un symbole (ex. NFLX)" autocomplete="off" autocapitalize="characters" aria-label="Symbole à ajouter"><button type="submit">Ajouter</button></form>
   </div>
   <div>
-    <h2>À surveiller aujourd'hui</h2>
+    <h2>Rotation des secteurs</h2>
+    <p class="meta" style="margin:-4px 0 8px">Les professionnels déplacent leur argent d'un secteur à l'autre. Chaque secteur est comparé au S&amp;P 500 aujourd'hui. <b id="rotsum"></b></p>
+    <ul class="news" id="rot"></ul>
+    <h2 style="margin-top:20px">À surveiller aujourd'hui</h2>
     <p class="meta" style="margin:-4px 0 8px">Sélection automatique parmi 30 titres très échangés : ceux qui bougent assez et se démarquent du marché, sans résultats dans les 3 jours. Ce sont des idées à analyser, pas des recommandations d'achat. <span id="scanat"></span></p>
     <ul class="news" id="sug"></ul>
   </div>
@@ -252,7 +255,7 @@ const API='https://finnhub.io/api/v1';
 const PRESETS=['MU','NVDA','AMD','TSLA','AAPL','META','AMZN','SPY'];
 const INV={SOXS:{lev:3,what:'les semi-conducteurs baissent',base:'SMH'},SQQQ:{lev:3,what:'le Nasdaq-100 baisse',base:'QQQ'},PSQ:{lev:1,what:'le Nasdaq-100 baisse',base:'QQQ'},SH:{lev:1,what:'le S&P 500 baisse',base:'SPY'}};
 const SEMIS=['MU','NVDA','AMD','AVGO','TSM','INTC','QCOM','MRVL','ARM','SNDK','SMCI','SMH','SOXX','WDC'];
-const TECH=['AAPL','MSFT','AMZN','META','GOOGL','NFLX','TSLA','PLTR','QQQ','COIN','HOOD','UBER'];
+const TECH=['AAPL','MSFT','AMZN','META','GOOGL','NFLX','TSLA','PLTR','QQQ','UBER','ORCL','CRM'];
 const invFor=s=>SEMIS.includes(s)?['SOXS','SQQQ','PSQ']:TECH.includes(s)?['SQQQ','PSQ','SH']:['SH','PSQ','SQQQ'];
 const PEERS={SOXS:['SMH','NVDA','MU'],SQQQ:['QQQ','NVDA','AAPL'],PSQ:['QQQ','AAPL'],SH:['SPY','QQQ'],MU:['NVDA','AMD','SNDK','SMH'],NVDA:['AMD','AVGO','TSM','SMH'],AMD:['NVDA','INTC','TSM','SMH'],SNDK:['MU','WDC','SMH'],TSLA:['RIVN','GM','QQQ'],AAPL:['MSFT','GOOGL','QQQ'],META:['GOOGL','SNAP','QQQ'],AMZN:['MSFT','GOOGL','QQQ'],SPY:['QQQ','DIA','IWM'],QQQ:['SPY','NVDA','AAPL']};
 const peersFor=s=>{const v=ls.get('peers_'+s);return v!=null?v.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase()).slice(0,5):(PEERS[s]||['SPY','QQQ'])};
@@ -412,7 +415,9 @@ function contextChecks(){
   if(rng!=null&&rng<1.2&&b.length>30)nogo.push('Marché très calme : trop peu de mouvement pour que les frais vaillent la peine.');
   const Z=b.length>20?zones(b):null,done=Z?Z.sigs.filter(x=>x.res!=='en cours'):[];
   if(done.length>=3&&done.filter(x=>x.res==='réussi').length/done.length<.4)nogo.push('Les signaux échouent souvent aujourd\'hui : le marché est désordonné.');
-  const warn=calInfo(new Date()).filter(([,k])=>k==='qw'||k==='opex'||k==='fed'||k==='idx').map(([t])=>t);
+  const sr=sectRank(),mySe=sectOf(S.sym),myR=sr.find(x=>x.e===mySe);
+  const warn0=myR&&myR.rs<=-1.5&&sr[0]&&sr[0].rs>=0.5?[`Rotation : le secteur ${myR.name.toLowerCase()} est délaissé aujourd'hui (${myR.rs.toFixed(1)} pt vs marché), l'argent va vers ${sr[0].name.toLowerCase()}. Regarde plutôt « Le meilleur titre maintenant ».`]:[];
+  const warn=[...warn0,...calInfo(new Date()).filter(([,k])=>k==='qw'||k==='opex'||k==='fed'||k==='idx').map(([t])=>t)];
   const g=gapPct();if(g!=null&&Math.abs(g)>=3)warn.push(`Gros écart à l'ouverture (${g>0?'+':''}${g.toFixed(1)} % vs hier) : attendre 10 h que la direction se confirme.`);
   if(S.spy!=null&&S.spy<=-1)warn.push(`Le marché recule (S&P 500 ${S.spy.toFixed(1)} %) : les achats sont plus risqués, sauf titre nettement plus fort que le marché.`);
   const ph=phase();if(ph==='lunch')warn.push('Creux du midi (11 h 30 – 13 h 30) : volume faible, faux signaux fréquents. Il faut 3 confirmations sur 3.');
@@ -499,9 +504,21 @@ function renderSigs(Z){journal(Z);renderStats();
 }
 
 /* ---------- ma liste et suggestions ---------- */
-const UNIVERSE=['SOXS','SQQQ','PSQ','SH','NVDA','AMD','MU','AVGO','TSM','INTC','QCOM','MRVL','ARM','SNDK','SMCI','AAPL','MSFT','AMZN','META','GOOGL','NFLX','TSLA','PLTR','COIN','HOOD','UBER','BA','JPM','XOM','LLY','UNH','SPY','QQQ','IWM'];
+const SECT={XLK:['Technologie',['AAPL','MSFT','ORCL','CRM']],SMH:['Semi-conducteurs',['NVDA','AMD','MU','AVGO']],XLF:['Banques et finance',['JPM','BAC','GS','MS']],XLE:['Énergie',['XOM','CVX','OXY','SLB']],XLV:['Santé',['LLY','UNH','JNJ','ABBV']],XLI:['Industrie',['CAT','GE','BA','HON']],XLY:['Consommation discrétionnaire',['AMZN','TSLA','HD','MCD']],XLP:['Consommation de base',['WMT','COST','PG','KO']],XLU:['Services publics',['NEE','DUK','SO']],XLB:['Matériaux',['FCX','LIN','NUE']],XLRE:['Immobilier',['PLD','AMT','EQIX']],XLC:['Communications',['META','GOOGL','NFLX']],GDX:['Mines d\'or',['NEM','AEM']]};
+const sectOf=sym=>{for(const [e,[n,l]] of Object.entries(SECT))if(l.includes(sym))return e;if(SEMIS.includes(sym))return 'SMH';if(TECH.includes(sym))return 'XLK';return null};
+function sectRank(){return Object.keys(SECT).filter(e=>S.wq[e]&&S.wq[e].dp!=null).map(e=>({e,name:SECT[e][0],dp:S.wq[e].dp,rs:S.wq[e].dp-(S.spy??0)})).sort((a,b)=>b.rs-a.rs)}
+function renderSect(){
+  const r=sectRank();if(!r.length){$('rot').innerHTML='<li><span></span><span class="t">Chargement des secteurs…</span></li>';return}
+  const mx=Math.max(1,...r.map(x=>Math.abs(x.rs)));
+  $('rot').innerHTML=r.map((x,i)=>`<li><span class="tag ${x.rs>=0?'up':'dn'}">${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt</span><div><b>${esc(x.name)}</b> <span class="meta">(${x.e}, ${x.dp>=0?'+':''}${x.dp.toFixed(2)} %)</span>
+    <div style="height:6px;border-radius:3px;margin-top:4px;background:${x.rs>=0?'var(--up)':'var(--dn)'};width:${Math.max(4,Math.abs(x.rs)/mx*100)}%;opacity:.6"></div>
+    ${i<2&&x.rs>=0.5?`<div class="t">L'argent y entre : ${SECT[x.e][1].map(s=>`<button type="button" class="lnk" data-go="${s}" style="min-height:28px;margin-right:8px;text-decoration:underline">${s}</button>`).join('')}</div>`:''}</div></li>`).join('');
+  const top=r[0],tech=r.filter(x=>['XLK','SMH'].includes(x.e)),techWeak=tech.length&&tech.every(x=>x.rs<=-1);
+  $('rotsum').textContent=techWeak&&top.rs>=0.5?`Rotation en cours : l'argent sort de la techno et va vers ${top.name.toLowerCase()}.`:top.rs>=1?`Secteur le plus fort aujourd'hui : ${top.name.toLowerCase()}.`:'Pas de rotation marquée aujourd\'hui.';
+}
+const UNIVERSE=['SOXS','SQQQ','PSQ','SH','NVDA','AMD','MU','AVGO','TSM','INTC','QCOM','MRVL','ARM','SNDK','SMCI','AAPL','MSFT','AMZN','META','GOOGL','NFLX','TSLA','PLTR','UBER','BA','JPM','GS','BAC','XOM','CVX','LLY','UNH','CAT','WMT','COST','NEM','SPY','QQQ','IWM'];
 S.wq={};S.scanAt=0;S.earnSoon=new Set();S.scanBusy=false;
-function tag(q){
+function tag(q,sym){
   if(!q||!q.pc)return null;const rng=(q.h-q.l)/q.pc*100,pos=q.h>q.l?(q.c-q.l)/(q.h-q.l):.5,rs=S.spy!=null?q.dp-S.spy:q.dp;
   let sc=0,why=[],lab,cls;
   if(rng>=2&&rng<=6){sc+=2;why.push(`bouge assez (${rng.toFixed(1)} % dans la journée)`)}else if(rng>6){sc-=1;why.push(`très nerveux (${rng.toFixed(1)} %)`)}else if(rng<1.2){sc-=2;why.push('trop calme')}
@@ -509,19 +526,22 @@ function tag(q){
   if(rs>0&&pos>=.6){lab='Fort : acheter les replis';cls='up';sc+=1;why.push('près du haut du jour')}
   else if(rs<0&&pos<=.4){lab='Faible : éviter d\'acheter';cls='dn';why.push('près du bas du jour')}
   else{lab='Neutre : attendre';cls='wt'}
+  const se=sym&&sectOf(sym),sr=sectRank(),k=se?sr.findIndex(x=>x.e===se):-1;
+  if(k>=0&&k<2&&sr[k].rs>=0.5){sc+=2;why.push(`secteur en faveur aujourd'hui (${sr[k].name.toLowerCase()} ${sr[k].rs>=0?'+':''}${sr[k].rs.toFixed(1)} pt)`)}
+  else if(k>=0&&k>=sr.length-2&&sr[k].rs<=-0.5){sc-=1;why.push(`secteur délaissé (${sr[k].name.toLowerCase()})`)}
   return {sc,why,lab,cls,rng,rs}
 }
 const tagInv=(sym,t)=>INV[sym]&&t?{...t,why:[`FNB inversé ×${INV[sym].lev} (profite de la baisse)`,...t.why]}:t;
 async function scan(force){
   if(S.src!=='fh'||S.scanBusy||(!force&&Date.now()-S.scanAt<180e3))return;S.scanBusy=true;
   try{const to=new Date(Date.now()+3*864e5),r=await get('/calendar/earnings',{from:ymd(new Date()),to:ymd(to)});S.earnSoon=new Set((r&&r.earningsCalendar||[]).map(e=>e.symbol))}catch(e){}
-  const list=[...new Set([...getWatch(),...UNIVERSE])];
+  const list=[...new Set([...Object.keys(SECT),...getWatch(),...UNIVERSE])];
   for(const sym of list){try{const q=await get('/quote',{symbol:sym});if(q&&q.c)S.wq[sym]=q}catch(e){if(/Trop de requêtes/.test(e.message))break}await new Promise(r=>setTimeout(r,350))}
-  S.scanAt=Date.now();S.scanBusy=false;renderWatch();subscribeAll();renderRank();
+  S.scanAt=Date.now();S.scanBusy=false;renderSect();renderWatch();subscribeAll();renderRank();
 }
-function demoScan(){[...new Set([...getWatch(),...UNIVERSE])].forEach(sym=>{const pc=50+Math.random()*500,dp=(Math.random()-.5)*7,c=pc*(1+dp/100),r=pc*(.01+Math.random()*.06),l=Math.min(c,pc)-r*Math.random(),h=Math.max(c,pc)+r*Math.random();S.wq[sym]={c,dp,pc,h,l}});S.earnSoon=new Set(['AVGO']);S.scanAt=Date.now();renderWatch()}
+function demoScan(){[...new Set([...Object.keys(SECT),...getWatch(),...UNIVERSE])].forEach(sym=>{const pc=50+Math.random()*500,dp=(Math.random()-.5)*7,c=pc*(1+dp/100),r=pc*(.01+Math.random()*.06),l=Math.min(c,pc)-r*Math.random(),h=Math.max(c,pc)+r*Math.random();S.wq[sym]={c,dp,pc,h,l}});S.earnSoon=new Set(['AVGO']);S.scanAt=Date.now();renderSect();renderWatch()}
 function row(sym,mine){
-  const q=S.wq[sym],t=tagInv(sym,tag(q)),er=S.earnSoon.has(sym);
+  const q=S.wq[sym],t=tagInv(sym,tag(q,sym)),er=S.earnSoon.has(sym);
   return `<li><span class="tag ${!q?'wt':q.dp>=0?'up':'dn'}">${q?(q.dp>=0?'+':'')+q.dp.toFixed(2)+' %':'…'}</span><div>
     <button type="button" class="lnk" data-go="${esc(sym)}"><b>${esc(sym)}</b>${q?` · <span class="num">${f2(q.c)} $</span>`:''}</button>
     ${mine?`<button type="button" class="x" data-rm="${esc(sym)}" aria-label="Retirer ${esc(sym)}">✕</button>`:`<button type="button" class="x" data-add="${esc(sym)}" aria-label="Ajouter ${esc(sym)}">+ Ajouter</button>`}
@@ -532,7 +552,7 @@ function renderWatch(){
   $('presets').innerHTML=w.map(p=>{const q=S.wq[p];return `<button type="button" data-s="${esc(p)}">${esc(p)}${q?` <span style="opacity:.85">${q.dp>=0?'+':''}${q.dp.toFixed(1)}%</span>`:''}</button>`}).join('');
   $('wl').innerHTML=w.map(x=>row(x,true)).join('');
   const mktDn=S.spy!=null&&S.spy<=-0.7;
-  const sug=UNIVERSE.filter(x=>!w.includes(x)&&S.wq[x]&&!S.earnSoon.has(x)&&!['SPY','QQQ','IWM'].includes(x)&&(!INV[x]||mktDn)).map(x=>[x,tag(S.wq[x])]).filter(([,t])=>t&&t.sc>=3).sort((a,b)=>b[1].sc-a[1].sc||Math.abs(b[1].rs)-Math.abs(a[1].rs)).slice(0,6);
+  const sug=UNIVERSE.filter(x=>!w.includes(x)&&S.wq[x]&&!S.earnSoon.has(x)&&!['SPY','QQQ','IWM'].includes(x)&&(!INV[x]||mktDn)).map(x=>[x,tag(S.wq[x],x)]).filter(([,t])=>t&&t.sc>=3).sort((a,b)=>b[1].sc-a[1].sc||Math.abs(b[1].rs)-Math.abs(a[1].rs)).slice(0,6);
   $('sug').innerHTML=sug.length?sug.map(([x])=>row(x,false)).join(''):`<li><span></span><span class="t">${S.src==='fh'&&!S.scanAt?'Analyse de 30 titres en cours (environ 15 s)…':'Aucun titre ne se démarque clairement pour le moment. Attendre est aussi une décision.'}</span></li>`;
   if(mktDn)$('sug').insertAdjacentHTML('afterbegin',`<li><span class="tag dn">Marché ${S.spy.toFixed(1)} %</span><div>Journée de baisse : les FNB inversés (SOXS, SQQQ, PSQ, SH) sont inclus dans la sélection.</div></li>`);
   $('scanat').textContent=S.scanAt?'Mis à jour à '+new Date(S.scanAt).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit'}):'';
@@ -754,7 +774,8 @@ S.mb={};S.subs=new Set();
 function addTo(arr,p,v,t){const span=S.tf*60e3,st=Math.floor(t/span)*span,L=arr[arr.length-1];
   if(L&&L.t===st){L.c=p;L.h=Math.max(L.h,p);L.l=Math.min(L.l,p);L.v+=v}else if(!L||st>L.t){arr.push({t:st,o:p,h:p,l:p,c:p,v});if(arr.length>390)arr.shift()}}
 function rankList(){const w=getWatch(),mv=UNIVERSE.filter(x=>S.wq[x]&&!INV[x]&&!['SPY','QQQ','IWM'].includes(x)).sort((a,b)=>Math.abs(S.wq[b].dp)-Math.abs(S.wq[a].dp)).slice(0,8);
-  return [...new Set([...w,...Object.keys(INV),...mv])].filter(x=>x!==S.sym).slice(0,24)}
+  const lead=sectRank().filter(x=>x.rs>=0.5).slice(0,2).flatMap(x=>SECT[x.e][1]);
+  return [...new Set([...w,...Object.keys(INV),...lead,...mv])].filter(x=>x!==S.sym).slice(0,30)}
 const mbKey=()=>`mb_${S.tf}_${new Date().toLocaleDateString('fr-CA')}`;
 function saveMB(){ls.set(mbKey(),JSON.stringify(S.mb))}
 function loadMB(){try{S.mb=JSON.parse(ls.get(mbKey())||'{}')}catch(e){S.mb={}}}
