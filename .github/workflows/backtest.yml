@@ -1,0 +1,24 @@
+name: Test historique
+on:
+  push:
+    paths: ['backtest/backtest.js', 'index.html', '.github/workflows/backtest.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node backtest/backtest.js
+      - name: Enregistrer les résultats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add backtest/results.md backtest/results.json
+          git commit -m "Résultats du test historique" || echo "Rien de nouveau"
+          git pull --rebase
+          git push
