@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612091417">
+<meta name="appv" content="202612091419">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -109,6 +109,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .rk li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;cursor:pointer}
 .rk li.top{border:2px solid var(--up)}
 .rk li.buy{border:2px solid var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}
+.rkbuy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0;color:var(--mut)}.rkbuy b{display:block;font-size:16px;color:var(--ink)}
 .buyb{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:20px;background:var(--up);color:#fff;font-size:13px;font-weight:600;vertical-align:middle}
 .presets button.buy{background:#0a8a4a;border-color:#fff}
 .rk .s{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:18px}
@@ -116,7 +117,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </style>
 <style>
 .act{border-radius:14px;padding:14px 16px;border:2px solid var(--line);background:var(--zone)}
-.act.up{border-color:var(--up)}.act.wt{border-color:var(--wait)}
+.act.up{border-color:var(--up)}.act.dn{border-color:var(--dn);background:color-mix(in srgb,var(--dn) 12%,var(--zone))}.act.dn .at{color:var(--dn)}
+.rk li.sell,#pos li.sell{border:2px solid var(--dn);background:color-mix(in srgb,var(--dn) 14%,transparent);border-radius:12px;padding:10px}
+.sellb{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:20px;background:var(--dn);color:#fff;font-size:13px;font-weight:600}
+.presets button.sell{background:#d1293d;border-color:#fff}.act.wt{border-color:var(--wait)}
 .act .at{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(22px,5vw,28px);line-height:1.15;margin-bottom:4px}
 .act.up .at{color:var(--up)}.act.wt .at{color:var(--wait)}
 .act .zl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 4px;font-size:13px;color:var(--mut)}.act .zl b{display:block;font-size:17px;color:var(--ink)}
@@ -126,6 +130,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <section class="band" style="padding-bottom:0"><div class="wrap">
   <h2>Que faire maintenant ?</h2>
   <div class="act" id="act"><div class="at">Analyse en cours…</div></div>
+  <h2 style="margin-top:18px">Mes positions</h2>
+  <ul class="news" id="pos"></ul>
+  <form class="addrow" id="posf"><input id="psym" placeholder="Symbole" aria-label="Symbole" style="max-width:110px"><input id="ppx" inputmode="decimal" placeholder="Prix d'achat" aria-label="Prix d'achat"><input id="pq" inputmode="numeric" placeholder="Qté" aria-label="Quantité" style="max-width:80px"><select id="pkind" aria-label="Type" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"><option value="day">Day trading</option><option value="long">Placement</option></select><button type="submit">Ajouter</button></form>
+  <p class="meta" style="margin:6px 0 0">L'appli surveille tes positions et affiche « Vendre maintenant » en rouge en cas de stop touché, d'objectif atteint, de fin de séance (day trading), de grosse nouvelle négative ou de signal de vente. Elles restent seulement sur ce téléphone.</p>
 </div></section>
 
 <section class="band" style="padding-bottom:0"><div class="wrap">
@@ -320,6 +328,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   if(wl&&wl.released)wakeOn();
   if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news();backfillAll()}});
 $('rkmore').onclick=()=>{S.rkAll=!S.rkAll;renderRank()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[data-sold]');if(!b)return;e.stopPropagation();
+  if(b.dataset.bought){const o=JSON.parse(b.dataset.bought);setPos([...getPos(),{...o,kind:'day',at:Date.now()}]);subscribeAll()}
+  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;P.splice(i,1);setPos(P)}},true);
+$('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,''),p=parseFloat($('ppx').value.replace(',','.'));if(!sym||!(p>0))return;
+  const kind=$('pkind').value,q=parseInt($('pq').value)||0;setPos([...getPos(),{sym,p,q,kind,at:Date.now(),stop:kind==='day'?+(p*0.98).toFixed(2):null,tgt:kind==='day'?+(p*1.03).toFixed(2):null}]);$('psym').value=$('ppx').value=$('pq').value='';subscribeAll()};
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
@@ -872,7 +885,7 @@ function rankList(){const w=getWatch(),mv=UNIVERSE.filter(x=>S.wq[x]&&!INV[x]&&!
 const mbKey=()=>`mb_${S.tf}_${new Date().toLocaleDateString('fr-CA')}`;
 function saveMB(){ls.set(mbKey(),JSON.stringify(S.mb))}
 function loadMB(){try{S.mb=JSON.parse(ls.get(mbKey())||'{}')}catch(e){S.mb={}}}
-function subscribeAll(){if(!S.ws||S.ws.readyState!==1)return;[S.sym,...rankList()].forEach(x=>{if(!S.subs.has(x)){S.ws.send(JSON.stringify({type:'subscribe',symbol:x}));S.subs.add(x)}})}
+function subscribeAll(){if(!S.ws||S.ws.readyState!==1)return;[S.sym,...getPos().map(p=>p.sym),...rankList()].forEach(x=>{if(!S.subs.has(x)){S.ws.send(JSON.stringify({type:'subscribe',symbol:x}));S.subs.add(x)}})}
 function evalSym(sym){
   const bars=sym===S.sym?S.bars:(S.mb[sym]||[]),q=S.wq[sym]||(sym===S.sym&&S.day?{dp:S.day.dp,c:S.day.c}:null),er=S.earnSoon.has(sym)||(sym===S.sym&&(()=>{const ne=nextEarn(sym);return ne&&Math.ceil((new Date(ne.date+'T12:00:00')-Date.now())/864e5)<=3})());
   const rs=q&&q.dp!=null?q.dp-(S.spy??0):null;
@@ -915,30 +928,56 @@ function marketBlock(){
 function renderAction(list){
   const el=$('act'),mb=marketBlock(),cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1');
   const top=list.find(x=>x.cls==='up'&&x.sig),watch=list.find(x=>x.reg==='up'&&!x.er)||list.find(x=>x.reg);
-  let cls,h;
-  if(mb){cls='wt';h=`<div class="at">${esc(mb[0])}</div><div>${esc(mb[1])} <span class="meta">(concerne tous les titres)</span></div>`}
-  else if(top){const g=top.sig,per=Math.abs(g.p-g.stop),n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/g.p)):null;cls='up';
+  let cls,h;const sells=getPos().map((p,i)=>[p,sellCheck(p),i]).filter(x=>x[1]);
+  if(sells.length){const [p,sc,pi]=sells[0];cls='dn';h=`<div class="at">Vendre ${esc(p.sym)} maintenant</div><div><b>${esc(sc[0])}</b> : ${esc(sc[1])}</div><div class="meta" style="color:var(--ink)">${p.q||'?'} action(s) achetée(s) à ${f2(p.p)}.</div><button type="button" class="actb" data-sold="${pi}">C'est vendu</button>${sells.length>1?`<div class="meta">+ ${sells.length-1} autre(s) position(s) à vendre, voir « Mes positions ».</div>`:''}`}
+  else if(mb){cls='wt';h=`<div class="at">${esc(mb[0])}</div><div>${esc(mb[1])} <span class="meta">(concerne tous les titres)</span></div>`}
+  else if(top){const g=top.sig,z=sizeFor(top.sym,g),n=z.n;cls='up';
     h=`<div class="at">Acheter ${esc(top.sym)} maintenant${INV[top.sym]?' (FNB inversé)':''}</div><div>${esc(g.name)}</div>
       <div class="zl"><span>Entrée<b class="num">${f2(g.p)}</b></span><span>Stop<b class="num dn">${f2(g.stop)}</b></span><span>Objectif<b class="num up">${f2(g.tgt)}</b></span></div>
-      <div class="meta" style="color:var(--ink)">${n!=null?`Taille : <b>${n} action(s)</b> · perte max ≈ ${f2(n*per)} $`:'Entre ton capital dans Réglages pour la taille de position.'} · Place ton stop dès l'achat.</div>
-      <button type="button" data-go="${esc(top.sym)}" class="actb">Voir l'analyse de ${esc(top.sym)}</button>`}
+      <div class="meta" style="color:var(--ink)">${n!=null?`Taille : <b>${n} action(s)</b> (${z.half?'<b class="wt">position réduite de moitié</b>':'position normale'}) ≈ ${f2(z.cost)} $ · perte max si stop ≈ ${f2(z.loss)} $ (${z.rp} % du capital)`:'Entre ton capital dans Réglages pour connaître le nombre d\'actions.'} · Place ton stop dès l'achat.</div>
+      <button type="button" data-go="${esc(top.sym)}" class="actb">Voir l'analyse de ${esc(top.sym)}</button> <button type="button" class="actb" data-bought='${esc(JSON.stringify({sym:top.sym,p:+g.p.toFixed(2),stop:+g.stop.toFixed(2),tgt:+g.tgt.toFixed(2),q:n||0}))}'>J'ai acheté</button>`}
   else{cls='';h=`<div class="at">Aucun achat pour l'instant</div><div>${watch?`À surveiller : <b>${esc(watch.sym)}</b> — ${esc(watch.v)}${watch.reg==='up'?` (repli visé vers ${f2(watch.lv)} $)`:''}.`:'Aucun titre ne donne de signal. Attendre est aussi une décision.'}</div>${watch?`<button type="button" data-go="${esc(watch.sym)}" class="actb">Voir ${esc(watch.sym)}</button>`:''}`}
   const me=list.find(x=>x.sym===S.sym);if(me&&(!top||top.sym!==S.sym))h+=`<div class="evs"><div><b>${esc(S.sym)}</b> (affiché plus bas) : <span class="${me.cls}">${esc(mb?'pause, comme tout le marché':me.v)}</span> <button type="button" class="lnk" id="godet" style="min-height:28px;text-decoration:underline">voir le détail</button></div></div>`;
   const m=NY(Date.now()).m,evs=todayEvents().filter(e=>e.to>m);
   if(evs.length&&S.src!=='demo')h+=`<div class="evs">${evs.map(e=>`<div>${e.from<=m?'🔴':'⚠'} <b>${e.from<=m?'En cours':e.t>m?'Dans '+(e.t-m>=60?Math.floor((e.t-m)/60)+' h '+String((e.t-m)%60).padStart(2,'0'):(e.t-m)+' min'):'Maintenant'}</b> · ${esc(e.label)}${e.scope==='s'?' <span class="meta">(ce titre)</span>':''} · pause ${hhmm(e.from)}–${hhmm(e.to)} · revoir à ${esc(e.review)}</div>`).join('')}</div>`;
   el.className='act '+cls;el.innerHTML=h;const gd=$('godet');if(gd)gd.onclick=()=>$('dtitle').scrollIntoView({behavior:'smooth'});
 }
+/* ---------- mes positions ---------- */
+const getPos=()=>{try{return JSON.parse(ls.get('pos')||'[]')}catch(e){return []}};
+const setPos=p=>{ls.set('pos',JSON.stringify(p));renderRank()};
+function lastPx(sym){const b=sym===S.sym?S.bars:S.mb[sym];if(b&&b.length)return b[b.length-1].c;return S.wq[sym]?.c??null}
+function sellCheck(p){
+  const px=lastPx(p.sym);if(px==null)return null;const m=NY(Date.now()).m,open=!['pre','post','closed'].includes(phase());
+  if(p.stop&&px<=p.stop)return ['Stop touché',`Prix ${f2(px)} sous ton stop ${f2(p.stop)} : vends pour limiter la perte.`];
+  if(p.tgt&&px>=p.tgt&&p.kind==='day')return ['Objectif atteint',`Prix ${f2(px)} a atteint l\'objectif ${f2(p.tgt)} : encaisse ton gain.`];
+  if(p.kind==='day'&&open&&m>=closeMin()-10)return ['Fin de séance','Day trading : ne garde rien après la fermeture.'];
+  if(p.kind==='day'&&INV[p.sym]&&open&&m>=closeMin()-30)return ['FNB inversé','Ne jamais garder un FNB inversé après la fermeture.'];
+  const bn=S.news.find(n=>n.big&&n.s<-.15&&Date.now()-n.at<20*60e3&&((n.who||S.sym)===p.sym));if(bn)return ['Grosse nouvelle négative',bn.title];
+  const b=p.sym===S.sym?S.bars:S.mb[p.sym];if(p.kind==='day'&&b&&b.length>21){const Z=zones(b),L=b.length-1,l=Z.sigs[Z.sigs.length-1];if(l&&l.t==='sell'&&L-l.i<=2&&l.at>p.at)return ['Signal de vente',l.name]}
+  return null;
+}
+function renderPos(){
+  const P=getPos(),el=$('pos');if(!el)return;
+  el.innerHTML=P.length?P.map((p,i)=>{const px=lastPx(p.sym),pl=px!=null?(px-p.p)/p.p*100:null,sc=sellCheck(p);
+    return `<li class="${sc?'sell':''}"><span class="tag ${pl==null?'wt':pl>=0?'up':'dn'}">${pl==null?'…':(pl>=0?'+':'')+pl.toFixed(2)+' %'}</span><div><b>${esc(p.sym)}</b> · ${p.q||'?'} action(s) à ${f2(p.p)} · ${p.kind==='day'?'day trading':'placement'}${sc?' <span class="sellb">● Vendre maintenant</span>':''}
+      <button type="button" class="x" data-sold="${i}">Vendu</button><div class="t">${px!=null?'Prix actuel '+f2(px)+' · ':''}${p.stop?'stop '+f2(p.stop):'pas de stop'}${p.tgt?' · objectif '+f2(p.tgt):''}${sc?' · <b class="dn">'+esc(sc[0])+'</b> : '+esc(sc[1]):''}</div></div></li>`}).join(''):'<li><span></span><span class="t">Aucune position. Quand tu achètes, touche « J\'ai acheté » dans l\'encadré du haut, ou ajoute-la ici.</span></li>';
+}
+function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(ls.get('riskp')||'1');const q=S.wq[sym];
+  const half=sym===S.sym?contextChecks().half:!!(q&&q.pc&&(q.h-q.l)/q.pc*100>=6);const rp=base/(half?2:1),per=Math.abs(g.p-g.stop);
+  const n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/g.p)):null;return {n,half,rp,per,cost:n!=null?n*g.p:null,loss:n!=null?n*per:null}}
 const buyNow=x=>x.cls==='up'&&!!x.sig&&!marketBlock();
 function renderRank(){
-  const list=[S.sym,...rankList()].map(evalSym).sort((a,b)=>b.sc-a.sc);
+  const sellSet=new Set(getPos().filter(p=>sellCheck(p)).map(p=>p.sym));
+  const list=[...new Set([S.sym,...getPos().map(p=>p.sym),...rankList()])].map(evalSym).sort((a,b)=>(sellSet.has(b.sym)-sellSet.has(a.sym))||b.sc-a.sc);
+  try{renderPos()}catch(e){}
   try{renderAction(list)}catch(e){}
-  S.buySet=new Set(list.filter(buyNow).map(x=>x.sym));document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('buy',S.buySet.has(b.dataset.s)));
+  S.buySet=new Set(list.filter(buyNow).map(x=>x.sym));document.querySelectorAll('#presets button').forEach(b=>{b.classList.toggle('buy',S.buySet.has(b.dataset.s));b.classList.toggle('sell',sellSet.has(b.dataset.s))});
   const ready=list.filter(x=>x.reg).length;
   $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(['pre','post','closed'].includes(phase())?' Hors séance : classement de la dernière séance régulière.':'');
   S.rkAll=S.rkAll||false;const shown=S.rkAll?list:list.slice(0,3);
-  $('rank').innerHTML=shown.map((x,i)=>`<li data-go="${esc(x.sym)}" class="${buyNow(x)?'buy':''}"><span><span class="s">${esc(x.sym)}</span>${buyNow(x)?'<span class="buyb">● Acheter maintenant</span>':''}${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
+  $('rank').innerHTML=shown.map((x,i)=>`<li data-go="${esc(x.sym)}" class="${sellSet.has(x.sym)?'sell':buyNow(x)?'buy':''}"><span><span class="s">${esc(x.sym)}</span>${sellSet.has(x.sym)?'<span class="sellb">● Vendre maintenant</span>':buyNow(x)?'<span class="buyb">● Acheter maintenant</span>':''}${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
     <span class="num ${x.q&&x.q.dp>=0?'up':'dn'}">${x.q&&x.q.dp!=null?(x.q.dp>=0?'+':'')+x.q.dp.toFixed(2)+' %':''}</span>
-    <span class="d"><b class="${x.cls}">${esc(x.v)}</b>${x.det?' · '+esc(x.det):''}${x.rs!=null?` · vs marché ${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt`:''}</span></li>`).join('')||'<li><span class="d">Aucun titre à analyser.</span></li>';
+    <span class="d">${buyNow(x)?(()=>{const z=sizeFor(x.sym,x.sig);return `<span class="rkbuy"><span>Cours<b class="num">${f2(x.sig.p)}</b></span><span>Stop<b class="num dn">${f2(x.sig.stop)}</b></span><span>Objectif<b class="num up">${f2(x.sig.tgt)}</b></span><span>Taille<b>${z.n!=null?z.n+' act.':'—'}</b></span></span>${z.half?'<b class="wt">Position réduite de moitié</b> · ':''}`})():''}<b class="${x.cls}">${esc(x.v)}</b>${x.det&&!buyNow(x)?' · '+esc(x.det):''}${x.rs!=null?` · vs marché ${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt`:''}</span></li>`).join('')||'<li><span class="d">Aucun titre à analyser.</span></li>';
   $('rkmore').style.display=list.length>3?'':'none';$('rkmore').textContent=S.rkAll?'Afficher seulement les 3 premiers':`Voir les ${list.length-3} autres titres`;
 }
 
