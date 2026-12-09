@@ -230,7 +230,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="box">
       <p><b>La méthode, en 5 étapes comme chez les pros :</b> 1) le contexte (nouvelles, résultats, Fed, secteur) dit si on trade ou non ; 2) le régime du jour (tendance haussière, baissière ou range) dit quel type de trade est permis ; 3) un signal précis doit apparaître dans ce sens ; 4) au moins 2 confirmations sur 3 (volume, MACD, force vs marché) ; 5) le risque est fixé avant d'entrer (stop ATR, 1 % du capital). Si une étape manque, l'appli dit « Attendre ».</p>
       <p>Le score technique combine les outils les plus utilisés par les traders professionnels : VWAP et ses bandes, EMA 9/21, RSI, MACD, volume relatif, cassure du range d'ouverture (15 premières minutes), force par rapport au marché (SPY), tendance du secteur et ton des nouvelles. Les stops sont placés avec l'ATR, comme le font les pros. Au-dessus de +35 : contexte favorable à l'achat. Sous −35 : favorable à la vente. Entre les deux : attendre.</p>
-      <p>Les barres se construisent à partir des transactions reçues en direct : il faut environ 15 barres avant le premier verdict. Garde l'appli ouverte dès l'ouverture (9 h 30).</p>
+      <p>Les barres viennent de deux sources : l'historique de la journée, préparé par GitHub toutes les 5 minutes (environ 5 à 15 minutes de retard), puis les transactions reçues en direct. Il faut 21 barres d'une minute de séance avant le premier verdict, vers 9 h 50.</p>
       <p>Une grosse nouvelle (résultats, rachat, enquête, rétrogradation, Fed), une grosse nouvelle crypto (krach, piratage, interdiction : elle peut secouer la techno même si tu n'achètes pas de crypto) ou une nouvelle politique (Maison-Blanche, Trump, Congrès, contrôles d'exportation, Chine, tarifs, sanctions, conflits) déclenche l'alerte en haut : les indicateurs deviennent alors moins fiables.</p>
       <p class="meta" style="margin:0">Outil d'aide à la décision, pas un conseil financier. Fixe toujours un stop.</p>
     </div>
@@ -290,7 +290,7 @@ async function wakeOn(){try{wl=await navigator.wakeLock.request('screen');$('wak
 $('wake').onclick=()=>{if(wl&&!wl.released){wl.release();wl=null}else wakeOn()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
   if(wl&&wl.released)wakeOn();
-  if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news()}});
+  if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news();backfillAll()}});
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
@@ -812,6 +812,21 @@ function renderExt(){
   if(pre){el.innerHTML=`<div class="meta">Pré-marché d'aujourd'hui : haut ${f2(pre.h)} · bas ${f2(pre.l)} (lignes bleues sur le graphique). Ces niveaux servent souvent de support ou de résistance.</div>`;el.style.display=''}else el.style.display='none';
 }
 
+/* ---------- historique du jour (préparé par GitHub toutes les 5 min) ---------- */
+const DATA_BASE=(()=>{const h=location.hostname;if(h.endsWith('.github.io')){const o=h.split('.')[0],r=location.pathname.split('/').filter(Boolean)[0]||'radar-trading';return `https://raw.githubusercontent.com/${o}/${r}/data/data/`}return 'https://raw.githubusercontent.com/idrissalam-ui/radar-trading/data/data/'})();
+S.bfAt={};
+async function backfill(sym){
+  try{const r=await fetch(DATA_BASE+encodeURIComponent(sym)+'.json?v='+Math.floor(Date.now()/12e4));if(!r.ok)return 0;
+    const j=await r.json(),today=new Date().toDateString(),span=S.tf*60e3,agg=[];
+    (j.bars||[]).filter(b=>new Date(b[0]).toDateString()===today&&sessionOf(b[0])==='reg').forEach(([t,o,h,l,c,v])=>{const st=Math.floor(t/span)*span,L=agg[agg.length-1];if(L&&L.t===st){L.h=Math.max(L.h,h);L.l=Math.min(L.l,l);L.c=c;L.v+=v}else agg.push({t:st,o,h,l,c,v})});
+    if(!agg.length)return 0;
+    const arr=sym===S.sym?S.bars:(S.mb[sym]=S.mb[sym]||[]),map=new Map(arr.map(b=>[b.t,b]));let n=0;
+    agg.forEach(b=>{if(!map.has(b.t)){map.set(b.t,b);n++}});
+    const merged=[...map.values()].sort((a,b)=>a.t-b.t);arr.length=0;merged.forEach(b=>arr.push(b));S.bfAt[sym]=j.updated;return n}catch(e){return 0}
+}
+async function backfillAll(){if(S.src!=='fh')return;const n=await backfill(S.sym);if(n){saveBars();render()}
+  for(const x of rankList()){await backfill(x)}saveMB();renderRank();diag()}
+
 /* ---------- classement multi-titres ---------- */
 S.mb={};S.subs=new Set();
 function addTo(arr,p,v,t){const span=S.tf*60e3,st=Math.floor(t/span)*span,L=arr[arr.length-1];
@@ -898,7 +913,7 @@ S.nTr=0;S.lastAny=0;S.lastErr='';
 window.addEventListener('error',e=>{S.lastErr=String(e.message||e).slice(0,120)});
 function diag(){if(S.src!=='fh')return;const ws=S.ws,st=!ws?'non connecté':ws.readyState===1?'connecté':ws.readyState===0?'connexion…':'déconnecté';
   const ago=S.lastAny?Math.round((Date.now()-S.lastAny)/1000):null,ph=phase();
-  let t=`Temps réel : ${st} · ${S.nTr.toLocaleString('fr-CA')} transactions reçues`+(ago!=null?` · dernière il y a ${ago<60?ago+' s':Math.round(ago/60)+' min'}`:'')+` · ${S.bars.length} barre(s) de séance pour ${S.sym}`;
+  let t=`Temps réel : ${st} · ${S.nTr.toLocaleString('fr-CA')} transactions reçues`+(ago!=null?` · dernière il y a ${ago<60?ago+' s':Math.round(ago/60)+' min'}`:'')+` · ${S.bars.length} barre(s) de séance pour ${S.sym}`+(S.bfAt[S.sym]?` · historique GitHub de ${new Date(S.bfAt[S.sym]).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit'})}`:'');
   if(['reg','normal','early','lunch','late'].includes(ph)||ph==='normal'){}
   const open=!['pre','post','closed'].includes(ph);
   if(open&&ws&&ws.readyState===1&&(!S.lastAny||Date.now()-S.lastAny>120e3))t+=' · ⚠ aucune transaction depuis 2 min : reconnexion…';
@@ -941,7 +956,7 @@ function start(){
   ls.set('sym',S.sym);ls.set('src',S.src);renderNews();renderWatch();
   if(S.src==='demo'){demo();render();return}
   if(!key()){S.bars=[];render();status('Ajoute ta clé Finnhub gratuite dans Réglages (plus bas) ou essaie le mode Démo.');return}
-  loadBars();loadMB();loadExt();render();connectWS();S.timers.push(setInterval(()=>{diag();render()},10e3));S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
+  loadBars();loadMB();loadExt();render();connectWS();backfillAll();S.timers.push(setInterval(backfillAll,5*60e3));S.timers.push(setInterval(()=>{diag();render()},10e3));S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
   peerQuotes();setTimeout(()=>scan(),12000);S.timers.push(setInterval(()=>scan(),60e3));setTimeout(peerNews,3000);setTimeout(earnings,6000);setTimeout(fundamentals,9000);
   S.timers.push(setInterval(quote,20e3),setInterval(news,120e3),setInterval(peerQuotes,60e3),setInterval(peerNews,300e3),setInterval(earnings,3600e3),setInterval(fundamentals,3600e3));
 }
