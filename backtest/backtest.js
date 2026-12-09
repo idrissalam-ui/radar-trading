@@ -64,13 +64,15 @@ const HEAD = '| | Signaux | Réussite | Gain moyen | Perte moyenne | Total (somm
     md += `## ${sym}\n\n`;
     const bh = ((bars[bars.length - 1].c - bars[0].c) / bars[0].c) * 100;
     md += `Période : ${nyDate(bars[0].t)} au ${nyDate(bars[bars.length - 1].t)}. Simplement garder le titre : ${pc(bh)}.\n\n### Selon les réglages\n\n${HEAD}\n`;
-    out[sym] = {};
+    out[sym] = {}; const buyRows = [];
     for (const sens of ['prudent', 'normal', 'agressif']) for (const rr of ['1', '1.5', '2']) {
       CFG = { sens, rr };
       const r = run(bars), s = stats(r.sigs);
       out[sym][`${sens}/${rr}`] = { ...s, days: r.nDays };
       md += row(`${sens}, objectif ${rr.replace('.', ',')}×`, s) + '\n';
+      buyRows.push(row(`${sens}, objectif ${rr.replace('.', ',')}×`, stats(r.sigs.filter(x => x.t === 'buy'))));
     }
+    md += `\n### Achats seulement (sans vente à découvert, comme dans un REER)\n\n${HEAD}\n${buyRows.join('\n')}\n`;
     CFG = { sens: 'normal', rr: '1.5' };
     const r = run(bars);
     md += `\n### Réglage par défaut (normal, 1,5×) : par type de signal\n\n${HEAD}\n`;
