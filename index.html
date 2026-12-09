@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="appv" content="202612091348">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -283,6 +284,9 @@ const POL=/(trump|white house|administration|government stake|equity stake|execu
 const CRYPTO=/(bitcoin|\bbtc\b|crypto|ether(eum)?\b|stablecoin|tether|binance|coinbase|microstrategy|strategy inc|digital asset)/i;
 const CRYPTO_BIG=/(crash|plunge|tumble|plummet|sink|soar|surge|record|hack|exploit|collapse|bankrupt|liquidat|ban\b|crackdown|\bsec\b|etf|reserve|default|depeg)/i;
 const WHALE=/(buffett|berkshire|ackman|icahn|activist investor|takes stake|stake in|13f|insider buy|insiders? bought|ceo buys|director buys|elon musk|musk says)/i;
+const NAMES={MU:'micron',NVDA:'nvidia',AMD:'amd|advanced micro',TSLA:'tesla',AAPL:'apple|iphone',META:'meta platforms|facebook|\\bmeta\\b',AMZN:'amazon',MSFT:'microsoft',GOOGL:'google|alphabet',AVGO:'broadcom',TSM:'tsmc|taiwan semiconductor',INTC:'intel',SNDK:'sandisk',QCOM:'qualcomm',NFLX:'netflix',PLTR:'palantir',ORCL:'oracle',CRM:'salesforce',SMCI:'supermicro|super micro',ARM:'\\barm holdings|\\barm\\b',MRVL:'marvell',WDC:'western digital',JPM:'jpmorgan',GS:'goldman',BAC:'bank of america',XOM:'exxon',CVX:'chevron',LLY:'eli lilly|lilly',UNH:'unitedhealth',BA:'boeing',CAT:'caterpillar',WMT:'walmart',COST:'costco',LMT:'lockheed',RTX:'rtx|raytheon',DAL:'delta air',UAL:'united airlines'};
+const NOISE=/(earnings call|transcript|conference call|webcast|webinar|to present at|to participate in|investor conference|annual meeting|dividend declared|declares quarterly dividend)/i;
+const aboutIt=(sym,h)=>{if(!sym)return true;if(INV[sym]||/^(SPY|QQQ|SMH|SOXX|DIA|IWM|XL[A-Z]+)$/.test(sym))return false;const re=new RegExp('\\b'+sym+'\\b'+(NAMES[sym]?'|'+NAMES[sym]:''),'i');return re.test(h)};
 const isBig=t=>BIG.test(t)||POL.test(t)||WHALE.test(t);
 const MACRO=/(federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll|tariff|recession|treasury yields)/i;
 const POS=/\b(beat|beats|tops|surge|surges|soar|soars|jump|jumps|rall(y|ies)|upgrade[sd]?|raises?|record|strong|approv(al|es|ed)|wins?|partnership|buyback|outperform|bullish|boost|gains?|higher|rebound)\b/gi;
@@ -301,6 +305,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-
 $('addf').onsubmit=e=>{e.preventDefault();const v=$('addsym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,'');if(v){setWatch([...getWatch(),v]);$('addsym').value='';if(S.src==='fh')get('/quote',{symbol:v}).then(q=>{if(q&&q.c){S.wq[v]=q;renderWatch()}}).catch(()=>{})}};
 $('fee').value=ls.get('fee')||'';$('fx').value=ls.get('fx')||'0';
 $('fee').onchange=()=>{ls.set('fee',$('fee').value.replace(',','.'));renderStats()};$('fx').onchange=()=>{ls.set('fx',$('fx').value);renderStats()};
+const APPV=document.querySelector('meta[name=appv]').content;
+async function checkUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text(),m=t.match(/name="appv" content="(\d+)"/);
+  if(m&&m[1]>APPV){await fetch(location.pathname,{cache:'reload'}).catch(()=>{});const al=$('alert');al.className='alert on pos';al.innerHTML='Nouvelle version de l\'appli disponible. <button type="button" id="updnow" style="min-height:36px;margin-left:8px;background:#fff;color:#0b1020;border:0">Mettre à jour</button>';$('updnow').onclick=()=>location.reload()}}catch(e){}}
+setTimeout(checkUpdate,4000);setInterval(checkUpdate,5*60e3);
 let wl=null;
 async function wakeOn(){try{wl=await navigator.wakeLock.request('screen');$('wake').textContent='Écran gardé allumé ✓';wl.addEventListener('release',()=>{$('wake').textContent='Garder l\'écran allumé'})}catch(e){$('wake').textContent='Non disponible : désactive le verrouillage auto dans Réglages iPhone'}}
 $('wake').onclick=()=>{if(wl&&!wl.released){wl.release();wl=null}else wakeOn()};
@@ -942,7 +950,8 @@ async function quote(){
 }
 const ymd=d=>d.toLocaleDateString('fr-CA');
 function addNews(n,mkt,who){const id=(who||'')+n.id+n.headline;if(S.seen.has(id))return;S.seen.add(id);const t=(n.headline||'')+' '+(n.summary||'');
-  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:isBig(n.headline||'')||(CRYPTO.test(n.headline||'')&&CRYPTO_BIG.test(n.headline||'')),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
+  const hd=n.headline||'',rel=mkt||aboutIt(who||S.sym,hd);
+  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:!NOISE.test(hd)&&rel&&(isBig(hd)||(CRYPTO.test(hd)&&CRYPTO_BIG.test(hd))),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
 const add=addNews;
 async function peerQuotes(){try{const q=await get('/quote',{symbol:'SPY'});if(q&&q.c)S.spy=q.dp}catch(e){}
   try{const q=await get('/quote',{symbol:'BINANCE:BTCUSDT'});if(q&&q.c&&q.pc)S.btc=q.dp??(q.c-q.pc)/q.pc*100}catch(e){}
