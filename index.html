@@ -955,7 +955,10 @@ function start(){
   $('cost').value=ls.get('cost_'+S.sym)||'';S.met=null;S.reco=null;S.day=null;S.peers=peersFor(S.sym).filter(p=>p!==S.sym);$('peers').value=S.peers.join(', ');renderSector();$('earn').innerHTML='<li><span></span><span class="t">Chargement…</span></li>';
   ls.set('sym',S.sym);ls.set('src',S.src);renderNews();renderWatch();
   if(S.src==='demo'){demo();render();return}
-  if(!key()){S.bars=[];render();status('Ajoute ta clé Finnhub gratuite dans Réglages (plus bas) ou essaie le mode Démo.');return}
+  if(!key()){S.bars=[];render();status('Clé Finnhub manquante dans cette fenêtre.');
+    const al=$('alert');al.className='alert on';al.innerHTML='Clé Finnhub manquante ici : l\'icône de l\'écran d\'accueil a sa propre mémoire, séparée de Safari. <button type="button" id="gokey" style="min-height:36px;margin-left:8px;background:#fff;color:#0b1020;border:0">Coller ma clé</button>';
+    $('gokey').onclick=()=>{$('key').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('key').focus(),400)};
+    $('rank').innerHTML='<li><span class="d">En attente de ta clé Finnhub (voir l\'encadré rouge en haut).</span></li>';$('sig').textContent='Clé Finnhub manquante';return}
   loadBars();loadMB();loadExt();render();connectWS();backfillAll();S.timers.push(setInterval(backfillAll,5*60e3));S.timers.push(setInterval(()=>{diag();render()},10e3));S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
   peerQuotes();setTimeout(()=>scan(),12000);S.timers.push(setInterval(()=>scan(),60e3));setTimeout(peerNews,3000);setTimeout(earnings,6000);setTimeout(fundamentals,9000);
   S.timers.push(setInterval(quote,20e3),setInterval(news,120e3),setInterval(peerQuotes,60e3),setInterval(peerNews,300e3),setInterval(earnings,3600e3),setInterval(fundamentals,3600e3));
