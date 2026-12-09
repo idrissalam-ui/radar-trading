@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612091431">
+<meta name="appv" content="202612091646">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -103,6 +103,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
 <div class="alert" id="alert" role="alert"></div>
+<div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b1020;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.3)"></div>
 
 <style>
 .rk{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -337,11 +338,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news();backfillAll()}});
 $('rkmore').onclick=()=>{S.rkAll=!S.rkAll;renderRank()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[data-sold],[data-halfsold]');if(!b)return;e.stopPropagation();
-  if(b.dataset.bought){const o=JSON.parse(b.dataset.bought);setPos([...getPos(),{...o,kind:'day',at:Date.now()}]);subscribeAll()}
-  else if(b.dataset.halfsold!=null){const P=getPos(),p=P[+b.dataset.halfsold];if(!p)return;p.q=Math.max(0,Math.floor((p.q||0)/2));p.half=true;p.stop=p.p;p.tgt=null;setPos(P)}
-  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;P.splice(i,1);setPos(P)}},true);
+  if(b.dataset.bought){const o=JSON.parse(b.dataset.bought);setPos([...getPos(),{...o,kind:'day',at:Date.now()}]);subscribeAll();toast(`✓ Achat de ${o.sym} enregistré (${o.q||'?'} action(s) à ${f2(o.p)}). L'appli surveille ton stop à ${f2(o.stop)}.`);$('pos').scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(b.dataset.halfsold!=null){const P=getPos(),p=P[+b.dataset.halfsold];if(!p)return;p.q=Math.max(0,Math.floor((p.q||0)/2));p.half=true;p.stop=p.p;p.tgt=null;setPos(P);toast(`✓ Moitié de ${p.sym} vendue. Il reste ${p.q} action(s), stop remonté à ${f2(p.p)}.`)}
+  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;P.splice(i,1);setPos(P);const px=lastPx(p.sym);toast(`✓ Vente de ${p.sym} enregistrée${px!=null?` (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %)`:''}. Position retirée.`)}},true);
 $('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,''),p=parseFloat($('ppx').value.replace(',','.'));if(!sym||!(p>0))return;
-  const kind=$('pkind').value,q=parseInt($('pq').value)||0;setPos([...getPos(),{sym,p,q,kind,at:Date.now(),stop:kind==='day'?+(p*0.98).toFixed(2):null,tgt:kind==='day'?+(p*1.03).toFixed(2):null}]);$('psym').value=$('ppx').value=$('pq').value='';subscribeAll()};
+  const kind=$('pkind').value,q=parseInt($('pq').value)||0;toast(`✓ Position ${sym} ajoutée.`);setPos([...getPos(),{sym,p,q,kind,at:Date.now(),stop:kind==='day'?+(p*0.98).toFixed(2):null,tgt:kind==='day'?+(p*1.03).toFixed(2):null}]);$('psym').value=$('ppx').value=$('pq').value='';subscribeAll()};
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
@@ -936,7 +937,7 @@ function marketBlock(){
 }
 function renderAction(list){
   const el=$('act'),mb=marketBlock(),cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1');
-  const top=list.find(x=>x.cls==='up'&&x.sig),watch=list.find(x=>x.reg==='up'&&!x.er)||list.find(x=>x.reg);
+  const held=new Set(getPos().map(p=>p.sym)),top=list.find(x=>x.cls==='up'&&x.sig&&!held.has(x.sym)),watch=list.find(x=>x.reg==='up'&&!x.er)||list.find(x=>x.reg);
   let cls,h;const sells=getPos().map((p,i)=>[p,sellCheck(p),i]).filter(x=>x[1]);
   if(sells.length){sells.sort((a,b)=>(a[1][2]==='full'?0:1)-(b[1][2]==='full'?0:1));const [p,sc,pi]=sells[0],hf=sc[2]==='half';cls=hf?'or':'dn';h=`<div class="at">${hf?'Vendre la moitié de '+esc(p.sym):'Vendre tout '+esc(p.sym)} maintenant</div><div><b>${esc(sc[0])}</b> : ${esc(sc[1])}</div><div class="meta" style="color:var(--ink)">${p.q||'?'} action(s) achetée(s) à ${f2(p.p)}.</div>${hf?`<button type="button" class="actb" data-halfsold="${pi}">Moitié vendue</button> `:''}<button type="button" class="actb" data-sold="${pi}">${hf?'J\'ai tout vendu':'C\'est vendu'}</button>${sells.length>1?`<div class="meta">+ ${sells.length-1} autre(s) position(s) à vendre, voir « Mes positions ».</div>`:''}`}
   else if(mb){cls='wt';h=`<div class="at">${esc(mb[0])}</div><div>${esc(mb[1])} <span class="meta">(concerne tous les titres)</span></div>`}
@@ -945,6 +946,7 @@ function renderAction(list){
       <div class="zl"><span>Entrée<b class="num">${f2(g.p)}</b></span><span>Stop<b class="num dn">${f2(g.stop)}</b></span><span>Objectif<b class="num up">${f2(g.tgt)}</b></span></div>
       <div class="meta" style="color:var(--ink)">${n!=null?`Taille : <b>${n} action(s)</b> (${z.half?'<b class="wt">position réduite de moitié</b>':'position normale'}) ≈ ${f2(z.cost)} $ · perte max si stop ≈ ${f2(z.loss)} $ (${z.rp} % du capital)`:'Entre ton capital dans Réglages pour connaître le nombre d\'actions.'} · Place ton stop dès l'achat.</div>
       <button type="button" data-go="${esc(top.sym)}" class="actb">Voir l'analyse de ${esc(top.sym)}</button> <button type="button" class="actb" data-bought='${esc(JSON.stringify({sym:top.sym,p:+g.p.toFixed(2),stop:+g.stop.toFixed(2),tgt:+g.tgt.toFixed(2),q:n||0}))}'>J'ai acheté</button>`}
+  else if(held.size&&!top){cls='';const P=getPos();h=`<div class="at">Position${P.length>1?'s':''} ouverte${P.length>1?'s':''} : ${esc(P.map(p=>p.sym).join(', '))}</div><div>Rien à faire pour l'instant : l'appli surveille ${P.length>1?'tes stops':'ton stop'} et passera en rouge ou en orange s'il faut vendre.</div>`}
   else{cls='';h=`<div class="at">Aucun achat pour l'instant</div><div>${watch?`À surveiller : <b>${esc(watch.sym)}</b> — ${esc(watch.v)}${watch.reg==='up'?` (repli visé vers ${f2(watch.lv)} $)`:''}.`:'Aucun titre ne donne de signal. Attendre est aussi une décision.'}</div>${watch?`<button type="button" data-go="${esc(watch.sym)}" class="actb">Voir ${esc(watch.sym)}</button>`:''}`}
   const me=list.find(x=>x.sym===S.sym);if(me&&(!top||top.sym!==S.sym))h+=`<div class="evs"><div><b>${esc(S.sym)}</b> (affiché plus bas) : <span class="${me.cls}">${esc(mb?'pause, comme tout le marché':me.v)}</span> <button type="button" class="lnk" id="godet" style="min-height:28px;text-decoration:underline">voir le détail</button></div></div>`;
   const m=NY(Date.now()).m,evs=todayEvents().filter(e=>e.to>m);
@@ -952,6 +954,7 @@ function renderAction(list){
   el.className='act '+cls;el.innerHTML=h;const gd=$('godet');if(gd)gd.onclick=()=>$('dtitle').scrollIntoView({behavior:'smooth'});
 }
 /* ---------- mes positions ---------- */
+let toastT;function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',3500)}
 const getPos=()=>{try{return JSON.parse(ls.get('pos')||'[]')}catch(e){return []}};
 const setPos=p=>{ls.set('pos',JSON.stringify(p));renderRank()};
 function lastPx(sym){const b=sym===S.sym?S.bars:S.mb[sym];if(b&&b.length)return b[b.length-1].c;return S.wq[sym]?.c??null}
@@ -976,7 +979,7 @@ function renderPos(){
 function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(ls.get('riskp')||'1');const q=S.wq[sym];
   const half=sym===S.sym?contextChecks().half:!!(q&&q.pc&&(q.h-q.l)/q.pc*100>=6);const rp=base/(half?2:1),per=Math.abs(g.p-g.stop);
   const n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/g.p)):null;return {n,half,rp,per,cost:n!=null?n*g.p:null,loss:n!=null?n*per:null}}
-const buyNow=x=>x.cls==='up'&&!!x.sig&&!marketBlock();
+const buyNow=x=>x.cls==='up'&&!!x.sig&&!marketBlock()&&!getPos().some(p=>p.sym===x.sym);
 const buyHalf=x=>buyNow(x)&&sizeFor(x.sym,x.sig).half;
 function renderRank(){
   const sc0=getPos().map(p=>[p.sym,sellCheck(p)]).filter(x=>x[1]),sellSet=new Set(sc0.filter(x=>x[1][2]==='full').map(x=>x[0])),halfSet=new Set(sc0.filter(x=>x[1][2]==='half').map(x=>x[0]));
