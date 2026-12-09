@@ -110,6 +110,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .rk li.top{border:2px solid var(--up)}
 .rk li.buy{border:2px solid var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}
 .rkbuy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0;color:var(--mut)}.rkbuy b{display:block;font-size:16px;color:var(--ink)}
+.rk li.buyl{border:2px dashed var(--up);background:color-mix(in srgb,var(--up) 6%,transparent)}
+.buylb{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:20px;border:2px solid var(--up);color:var(--up);font-size:13px;font-weight:600}
+.presets button.buyl{background:rgba(10,138,74,.45);border-color:#fff}
+.act.upl{border:2px dashed var(--up)}.act.upl .at{color:var(--up)}
 .buyb{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:20px;background:var(--up);color:#fff;font-size:13px;font-weight:600;vertical-align:middle}
 .presets button.buy{background:#0a8a4a;border-color:#fff}
 .rk .s{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:18px}
@@ -936,8 +940,8 @@ function renderAction(list){
   let cls,h;const sells=getPos().map((p,i)=>[p,sellCheck(p),i]).filter(x=>x[1]);
   if(sells.length){sells.sort((a,b)=>(a[1][2]==='full'?0:1)-(b[1][2]==='full'?0:1));const [p,sc,pi]=sells[0],hf=sc[2]==='half';cls=hf?'or':'dn';h=`<div class="at">${hf?'Vendre la moitié de '+esc(p.sym):'Vendre tout '+esc(p.sym)} maintenant</div><div><b>${esc(sc[0])}</b> : ${esc(sc[1])}</div><div class="meta" style="color:var(--ink)">${p.q||'?'} action(s) achetée(s) à ${f2(p.p)}.</div>${hf?`<button type="button" class="actb" data-halfsold="${pi}">Moitié vendue</button> `:''}<button type="button" class="actb" data-sold="${pi}">${hf?'J\'ai tout vendu':'C\'est vendu'}</button>${sells.length>1?`<div class="meta">+ ${sells.length-1} autre(s) position(s) à vendre, voir « Mes positions ».</div>`:''}`}
   else if(mb){cls='wt';h=`<div class="at">${esc(mb[0])}</div><div>${esc(mb[1])} <span class="meta">(concerne tous les titres)</span></div>`}
-  else if(top){const g=top.sig,z=sizeFor(top.sym,g),n=z.n;cls='up';
-    h=`<div class="at">Acheter ${esc(top.sym)} maintenant${INV[top.sym]?' (FNB inversé)':''}</div><div>${esc(g.name)}</div>
+  else if(top){const g=top.sig,z=sizeFor(top.sym,g),n=z.n;cls=z.half?'upl':'up';
+    h=`<div class="at">Acheter ${esc(top.sym)} maintenant${z.half?', taille réduite':''}${INV[top.sym]?' (FNB inversé)':''}</div><div>${esc(g.name)}</div>
       <div class="zl"><span>Entrée<b class="num">${f2(g.p)}</b></span><span>Stop<b class="num dn">${f2(g.stop)}</b></span><span>Objectif<b class="num up">${f2(g.tgt)}</b></span></div>
       <div class="meta" style="color:var(--ink)">${n!=null?`Taille : <b>${n} action(s)</b> (${z.half?'<b class="wt">position réduite de moitié</b>':'position normale'}) ≈ ${f2(z.cost)} $ · perte max si stop ≈ ${f2(z.loss)} $ (${z.rp} % du capital)`:'Entre ton capital dans Réglages pour connaître le nombre d\'actions.'} · Place ton stop dès l'achat.</div>
       <button type="button" data-go="${esc(top.sym)}" class="actb">Voir l'analyse de ${esc(top.sym)}</button> <button type="button" class="actb" data-bought='${esc(JSON.stringify({sym:top.sym,p:+g.p.toFixed(2),stop:+g.stop.toFixed(2),tgt:+g.tgt.toFixed(2),q:n||0}))}'>J'ai acheté</button>`}
@@ -973,16 +977,17 @@ function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(
   const half=sym===S.sym?contextChecks().half:!!(q&&q.pc&&(q.h-q.l)/q.pc*100>=6);const rp=base/(half?2:1),per=Math.abs(g.p-g.stop);
   const n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/g.p)):null;return {n,half,rp,per,cost:n!=null?n*g.p:null,loss:n!=null?n*per:null}}
 const buyNow=x=>x.cls==='up'&&!!x.sig&&!marketBlock();
+const buyHalf=x=>buyNow(x)&&sizeFor(x.sym,x.sig).half;
 function renderRank(){
   const sc0=getPos().map(p=>[p.sym,sellCheck(p)]).filter(x=>x[1]),sellSet=new Set(sc0.filter(x=>x[1][2]==='full').map(x=>x[0])),halfSet=new Set(sc0.filter(x=>x[1][2]==='half').map(x=>x[0]));
   const list=[...new Set([S.sym,...getPos().map(p=>p.sym),...rankList()])].map(evalSym).sort((a,b)=>(sellSet.has(b.sym)-sellSet.has(a.sym))||(halfSet.has(b.sym)-halfSet.has(a.sym))||b.sc-a.sc);
   try{renderPos()}catch(e){}
   try{renderAction(list)}catch(e){}
-  S.buySet=new Set(list.filter(buyNow).map(x=>x.sym));document.querySelectorAll('#presets button').forEach(b=>{b.classList.toggle('buy',S.buySet.has(b.dataset.s));b.classList.toggle('sell',sellSet.has(b.dataset.s));b.classList.toggle('half',halfSet.has(b.dataset.s))});
+  S.buySet=new Set(list.filter(x=>buyNow(x)&&!buyHalf(x)).map(x=>x.sym));S.buyLSet=new Set(list.filter(buyHalf).map(x=>x.sym));document.querySelectorAll('#presets button').forEach(b=>{b.classList.toggle('buy',S.buySet.has(b.dataset.s));b.classList.toggle('buyl',S.buyLSet.has(b.dataset.s));b.classList.toggle('sell',sellSet.has(b.dataset.s));b.classList.toggle('half',halfSet.has(b.dataset.s))});
   const ready=list.filter(x=>x.reg).length;
   $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(['pre','post','closed'].includes(phase())?' Hors séance : classement de la dernière séance régulière.':'');
   S.rkAll=S.rkAll||false;const shown=S.rkAll?list:list.slice(0,3);
-  $('rank').innerHTML=shown.map((x,i)=>`<li data-go="${esc(x.sym)}" class="${sellSet.has(x.sym)?'sell':halfSet.has(x.sym)?'half':buyNow(x)?'buy':''}"><span><span class="s">${esc(x.sym)}</span>${sellSet.has(x.sym)?'<span class="sellb">● Vendre tout</span>':halfSet.has(x.sym)?'<span class="halfb">● Vendre la moitié</span>':buyNow(x)?'<span class="buyb">● Acheter maintenant</span>':''}${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
+  $('rank').innerHTML=shown.map((x,i)=>`<li data-go="${esc(x.sym)}" class="${sellSet.has(x.sym)?'sell':halfSet.has(x.sym)?'half':buyHalf(x)?'buyl':buyNow(x)?'buy':''}"><span><span class="s">${esc(x.sym)}</span>${sellSet.has(x.sym)?'<span class="sellb">● Vendre tout</span>':halfSet.has(x.sym)?'<span class="halfb">● Vendre la moitié</span>':buyHalf(x)?'<span class="buylb">● Acheter, taille réduite</span>':buyNow(x)?'<span class="buyb">● Acheter maintenant</span>':''}${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
     <span class="num ${x.q&&x.q.dp>=0?'up':'dn'}">${x.q&&x.q.dp!=null?(x.q.dp>=0?'+':'')+x.q.dp.toFixed(2)+' %':''}</span>
     <span class="d">${buyNow(x)?(()=>{const z=sizeFor(x.sym,x.sig);return `<span class="rkbuy"><span>Cours<b class="num">${f2(x.sig.p)}</b></span><span>Stop<b class="num dn">${f2(x.sig.stop)}</b></span><span>Objectif<b class="num up">${f2(x.sig.tgt)}</b></span><span>Taille<b>${z.n!=null?z.n+' act.':'—'}</b></span></span>${z.half?'<b class="wt">Position réduite de moitié</b> · ':''}`})():''}<b class="${x.cls}">${esc(x.v)}</b>${x.det&&!buyNow(x)?' · '+esc(x.det):''}${x.rs!=null?` · vs marché ${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt`:''}</span></li>`).join('')||'<li><span class="d">Aucun titre à analyser.</span></li>';
   $('rkmore').style.display=list.length>3?'':'none';$('rkmore').textContent=S.rkAll?'Afficher seulement les 3 premiers':`Voir les ${list.length-3} autres titres`;
