@@ -124,7 +124,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="big sig" id="sig">En attente</div>
     <div id="sigsub" style="font-weight:500;margin-top:-4px"></div>
     <div class="meter" aria-hidden="true"><i id="needle" style="left:50%"></i></div>
-    <div class="meta" style="margin-bottom:-6px">Score technique (−100 à +100)</div>
+    <div class="meta" id="meterlbl" style="margin-bottom:-6px">Score technique (−100 à +100)</div>
     <div class="scale" style="order:0"><span>Vendre</span><span id="score" class="num">score 0</span><span>Acheter</span></div>
     <div class="zone" id="ext" style="display:none"></div>
     <div class="zone" id="zone"><div class="zt">Position dans la vague</div><div class="meta">En attente de données</div></div>
@@ -407,28 +407,30 @@ function gapPct(){return S.day&&S.day.o&&S.day.pc?(S.day.o-S.day.pc)/S.day.pc*10
 function closeMin(){return EARLY[dstr(new Date())]||960}
 function phase(){const {wd,m}=NY(Date.now());if(wd==='Sat'||wd==='Sun')return 'closed';if(m>=240&&m<570)return 'pre';if(m>=closeMin()&&m<1200)return 'post';if(m<570||m>=closeMin())return 'closed';const g=gapPct();if(m<585||(g!=null&&Math.abs(g)>=3&&m<600))return 'early';if(m>=closeMin()-30)return 'late';if(m>=690&&m<810)return 'lunch';return 'normal'}
 function contextChecks(){
-  const b=S.bars,nogo=[];
-  const big=bigNews();if(big)nogo.push(`Grosse nouvelle${big.who?' sur '+big.who:''} : le prix bouge sur l'actualité, les signaux techniques sont peu fiables.`);
+  const b=S.bars,nogo=[],pre=[];let half=false;
+  const big=bigNews();
+  if(big&&!big.mkt&&Date.now()-big.at<30*60e3)nogo.push(`Grosse nouvelle${big.who?' sur '+big.who:''} il y a ${Math.max(1,Math.round((Date.now()-big.at)/6e4))} min : on laisse le marché digérer pendant 30 min.`);
+  else if(big&&!big.mkt){pre.push(`Grosse nouvelle${big.who?' sur '+big.who:''} plus tôt : mouvements plus forts, taille de position réduite de moitié.`);half=true}
   const ne=nextEarn(S.sym),dd=ne?Math.ceil((new Date(ne.date+'T12:00:00')-Date.now())/864e5):null;
-  if(dd!=null&&dd<=3)nogo.push(`Résultats dans ${Math.max(0,dd)} jour(s) : risque de saut brutal du prix.`);
-  if(S.news.some(n=>n.mkt&&n.big&&Date.now()-n.at<24*3600e3))nogo.push('Grosse nouvelle économique ou politique (Fed, gouvernement, tarifs, Chine…) : tout le marché peut changer de direction d\'un coup.');
+  if(dd!=null&&dd<=3)pre.push(dd<=0?'Résultats aujourd\'hui : ne garde aucune position après 16 h.':`Résultats dans ${dd} jour(s) : day trading possible, mais ne garde rien le soir.`);
+  if(S.news.some(n=>n.mkt&&n.big&&Date.now()-n.at<3*3600e3))pre.push('Grosse nouvelle économique ou politique récente : le marché peut changer de direction plus vite que d\'habitude.');
   const pd=S.peers.map(x=>S.pq[x]?.dp).filter(x=>x!=null),sec=pd.length?pd.reduce((a,x)=>a+x,0)/pd.length:null;
-  if(sec!=null&&sec<=-2.5)nogo.push(`Tout le secteur chute (moyenne ${sec.toFixed(1)} %) : les rebonds sont souvent de courte durée.`);
+  if(sec!=null&&sec<=-2.5)pre.push(`Le secteur chute (moyenne ${sec.toFixed(1)} %) : les rebonds sont souvent de courte durée.`);
   const rng=S.day&&S.day.pc?(S.day.h-S.day.l)/S.day.pc*100:null;
-  if(rng!=null&&rng>=6)nogo.push(`Écart de ${rng.toFixed(1)} % entre le haut et le bas du jour : volatilité extrême, les stops sautent facilement.`);
-  if(rng!=null&&rng<1.2&&b.length>30)nogo.push('Marché très calme : trop peu de mouvement pour que les frais vaillent la peine.');
+  if(rng!=null&&rng>=6){pre.push(`Journée très agitée (${rng.toFixed(1)} % entre le haut et le bas) : stops plus larges, taille de position réduite de moitié.`);half=true}
+  if(rng!=null&&rng<1.2&&b.length>30)nogo.push('Marché très calme : trop peu de mouvement pour que le trade en vaille la peine.');
   const Z=b.length>20?zones(b):null,done=Z?Z.sigs.filter(x=>x.res!=='en cours'):[];
-  if(done.length>=3&&done.filter(x=>x.res==='réussi').length/done.length<.4)nogo.push('Les signaux échouent souvent aujourd\'hui : le marché est désordonné.');
+  if(done.length>=3&&done.filter(x=>x.res==='réussi').length/done.length<.4)pre.push('Les signaux échouent souvent aujourd\'hui sur ce titre : sois plus sélectif.');
   const sr=sectRank(),mySe=sectOf(S.sym),myR=sr.find(x=>x.e===mySe);
   const warn0=myR&&myR.rs<=-1.5&&sr[0]&&sr[0].rs>=0.5?[`Rotation : le secteur ${myR.name.toLowerCase()} est délaissé aujourd'hui (${myR.rs.toFixed(1)} pt vs marché), l'argent va vers ${sr[0].name.toLowerCase()}. Regarde plutôt « Le meilleur titre maintenant ».`]:[];
   const cw=[];if(S.btc!=null&&Math.abs(S.btc)>=5)cw.push(`Crypto très agitée (bitcoin ${S.btc>=0?'+':''}${S.btc.toFixed(1)} %) : ${S.btc<0?'signe de fuite du risque, prudence sur la techno et les titres spéculatifs':'appétit pour le risque élevé, mouvements brusques possibles'}.`);
   if(S.news.some(n=>n.cr&&n.big&&Date.now()-n.at<12*3600e3))cw.push('Grosse nouvelle crypto récente : peut faire bouger la techno et tout le marché.');
-  const warn=[...warn0,...cw,...calInfo(new Date()).filter(([,k])=>k==='qw'||k==='opex'||k==='fed'||k==='idx').map(([t])=>t)];
+  const warn=[...pre,...warn0,...cw,...calInfo(new Date()).filter(([,k])=>k==='qw'||k==='opex'||k==='fed'||k==='idx').map(([t])=>t)];
   const g=gapPct();if(g!=null&&Math.abs(g)>=3)warn.push(`Gros écart à l'ouverture (${g>0?'+':''}${g.toFixed(1)} % vs hier) : attendre 10 h que la direction se confirme.`);
   if(S.spy!=null&&S.spy<=-1)warn.push(`Le marché recule (S&P 500 ${S.spy.toFixed(1)} %) : les achats sont plus risqués, sauf titre nettement plus fort que le marché.`);
   const ph=phase();if(ph==='lunch')warn.push('Creux du midi (11 h 30 – 13 h 30) : volume faible, faux signaux fréquents. Il faut 3 confirmations sur 3.');
   if(ph==='late')warn.push('Après 15 h 30 : plus de nouvelle entrée. Ferme tes positions avant la cloche.');
-  return {nogo,rng,warn};
+  return {nogo,rng,warn,half};
 }
 const REG={up:['Tendance haussière','up','On achète seulement les replis vers le VWAP, jamais les sommets.'],down:['Tendance baissière','dn','On n\'achète pas : on vend les rebonds vers le VWAP ou on reste à l\'écart.'],range:['Marché en range (sans tendance)','wt','On achète en bas de la zone et on vend en haut, avec le VWAP comme cible.']};
 function invBox(Z,a){
@@ -452,18 +454,18 @@ function renderPlan(Z,a){
   const cf=[[a.vr>=1,'volume normal ou fort'],[dir==='buy'?hU:!hU,'MACD dans le bon sens'],[a.rs==null?true:dir==='buy'?a.rs>-1.5:a.rs<1.5,'force vs marché cohérente']];
   const nCf=cf.filter(x=>x[0]).length;
   let v,cls,sub;
-  if(S.src!=='demo'&&['pre','post','closed'].includes(phase())){v=phase()==='pre'?'Avant l\'ouverture':'Marché fermé';cls='wt';sub='Pas de trade hors de la séance régulière (9 h 30 – 16 h).'}
-  else if(S.src!=='demo'&&isFed(new Date())&&NY(Date.now()).m>=825&&NY(Date.now()).m<900){v='Attendre 15 h';cls='wt';sub='Annonce de la Fed (14 h) et conférence de presse (14 h 30) : le marché peut partir dans les deux sens en quelques secondes.'}
-  else if(early()){v=gapPct()!=null&&Math.abs(gapPct())>=3?'Attendre 10 h':'Attendre 9 h 45';cls='wt';sub='Le début de séance est trop agité : on laisse le marché choisir sa direction.'}
-  else if(ctx.nogo.length){v='Ne pas trader aujourd\'hui';cls='dn';sub=ctx.nogo[0]}
+  if(S.src!=='demo'&&['pre','post','closed'].includes(phase())){v=phase()==='pre'?'Avant l\'ouverture':'Marché fermé';cls='wt';sub='Concerne tous les titres : pas de trade hors de la séance régulière (9 h 30 – 16 h).'}
+  else if(S.src!=='demo'&&isFed(new Date())&&NY(Date.now()).m>=825&&NY(Date.now()).m<900){v='Attendre 15 h (tout le marché)';cls='wt';sub='Concerne tous les titres, y compris les FNB inversés : annonce de la Fed à 14 h et conférence de presse à 14 h 30. Le marché peut partir dans les deux sens en quelques secondes.'}
+  else if(early()){v=gapPct()!=null&&Math.abs(gapPct())>=3?'Attendre 10 h':'Attendre 9 h 45';cls='wt';sub='Concerne tous les titres : le début de séance est trop agité, on laisse le marché choisir sa direction.'}
+  else if(ctx.nogo.length){v=(ctx.nogo[0].startsWith('Grosse')?'Attendre 30 min sur ':'Ne pas trader ')+S.sym;cls='dn';sub=`Concerne ${S.sym} seulement, pas tout le marché. ${ctx.nogo.join(' ')} Les autres titres restent possibles : regarde « Le meilleur titre maintenant »${S.spy!=null&&S.spy<=-0.7?' ou les FNB inversés (SQQQ, SOXS), car le marché baisse':''}.`}
   else if(INV[S.sym]&&phase()==='late'){v='Vendre avant 16 h';cls='dn';sub='FNB inversé : ne jamais le garder après la fermeture.'}
   else if(fresh&&phase()==='late'){v='Ne pas entrer';cls='wt';sub='Trop près de la fermeture pour une nouvelle position.'}
   else if(fresh&&last.t==='buy'&&S.spy!=null&&S.spy<=-1&&!(a.rs!=null&&a.rs>=1.5)){v='Attendre';cls='wt';sub=`${last.name}, mais le marché baisse et le titre n'est pas plus fort que lui.`}
   else if(fresh&&nCf>=(phase()==='lunch'?3:2)){v=last.t==='buy'?'Acheter':'Vendre / alléger';cls=last.t==='buy'?'up':'dn';sub=last.name}
   else if(fresh){v='Attendre';cls='wt';sub=`${last.name}, mais confirmations insuffisantes (${nCf}/3).`}
   else{v='Attendre';cls='wt';const lv=Z.reg==='up'?Math.max(Z.vwL,Z.E21[L]):Z.vwL;
-    sub=Z.reg==='up'?`Attends un repli vers ${f2(lv)} $ (VWAP) puis une barre verte.`:Z.reg==='down'?`Pas d'achat en tendance baissière. Pour vendre : attends un rebond vers ${f2(lv)} $ (VWAP).`:`Attends que le prix touche le bas ou le haut de la zone (bandes violettes).`}
-  const cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1');
+    sub=Z.reg==='up'?`Attends un repli vers ${f2(lv)} $ (VWAP) puis une barre verte.`:Z.reg==='down'?`Pas d'achat de ${S.sym} en tendance baissière (concerne ce titre). Une baisse peut être une occasion pour un FNB inversé : voir l'encadré plus bas.`:`Attends que le prix touche le bas ou le haut de la zone (bandes violettes).`}
+  const cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1')/(ctx.half?2:1);
   const risk=fresh?(()=>{const per=Math.abs(last.p-last.stop),n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/last.p)):null;
     return `<div class="zl"><span>Entrée<b class="num">${f2(last.p)}</b></span><span>Stop<b class="num dn">${f2(last.stop)}</b></span><span>Objectif<b class="num up">${f2(last.tgt)}</b></span></div>${n!=null?`<div class="meta" style="margin-top:4px;color:var(--ink)">Taille : <b>${n} action(s)</b> · perte max ≈ ${f2(n*per)} $ (${rp} %)</div>`:'<div class="meta" style="margin-top:4px">Entre ton capital dans Réglages pour la taille de position.</div>'}`})():`<div class="meta">Stop prévu à environ ${f2(1.5*A)} $ du prix d'entrée (1,5 × ATR) · risque max ${rp} % du capital.</div>`;
   el.className='zone z'+cls;
@@ -688,6 +690,7 @@ function render(){try{renderExt()}catch(e){}
   const Z=zones(b),pl=renderPlan(Z,a);
   $('sig').textContent=pl.v;$('sig').className='big sig '+pl.cls;$('sigsub').textContent=pl.sub;
   $('needle').style.left=`calc(${(a.sc+100)/2}% - 2px)`;
+  const wait=/^(Ne pas|Attendre|Marché|Avant)/.test(pl.v);$('needle').parentElement.style.opacity=wait?'.4':'1';$('meterlbl').textContent=wait?'Score technique seul (le verdict au-dessus tient aussi compte du contexte et du moment)':'Score technique (−100 à +100)';
   $('score').textContent='score '+(a.sc>0?'+':'')+a.sc;
   $('why').innerHTML=a.why.map(([c,t])=>`<li class="${c}"><span style="color:var(--ink)">${esc(t)}</span></li>`).join('');
   const cards=[
@@ -852,6 +855,9 @@ function evalSym(sym){
   else{v='En baisse : éviter d\'acheter';cls='dn'}
   if(er){sc-=100;v='Résultats dans 3 jours : à éviter';cls='dn'}
   if(phase()==='late'&&cls==='up'){v='Signal, mais trop tard pour entrer';cls='wt';sc-=40}
+  const fedW=isFed(new Date())&&NY(Date.now()).m>=825&&NY(Date.now()).m<900;
+  if(cls==='up'&&(early()||fedW)){v=fedW?'Signal, mais attendre 15 h (Fed)':'Signal, mais attendre la fin du début de séance';cls='wt';sc-=30}
+  if(sym===S.sym){const c=contextChecks();if(c.nogo.length&&cls==='up'){v='Signal, mais '+c.nogo[0].charAt(0).toLowerCase()+c.nogo[0].slice(1);cls='wt';sc-=40}}
   return {sym,sc,v,cls,det,q,rs,er,reg:Z.reg};
 }
 function renderRank(){
