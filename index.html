@@ -126,13 +126,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="meter" aria-hidden="true"><i id="needle" style="left:50%"></i></div>
     <div class="meta" style="margin-bottom:-6px">Score technique (−100 à +100)</div>
     <div class="scale" style="order:0"><span>Vendre</span><span id="score" class="num">score 0</span><span>Acheter</span></div>
+    <div class="zone" id="ext" style="display:none"></div>
     <div class="zone" id="zone"><div class="zt">Position dans la vague</div><div class="meta">En attente de données</div></div>
     <div class="meta" style="margin-bottom:-6px"><b>Ce que disent les indicateurs</b></div>
     <ul class="why" id="why"></ul>
     <div class="meta" id="fresh"></div>
   </div>
   <div class="chartbox">
-    <div class="legend"><span><b style="background:var(--ink)"></b>Prix</span><span><b style="background:#1240e0"></b>EMA 9</span><span><b style="background:#e07a12"></b>EMA 21</span><span><b style="background:#8b5cf6"></b>VWAP</span><span><b style="background:#8b5cf6;opacity:.35;height:8px"></b>Bandes VWAP ±2σ</span><span>▲▼ signaux</span><span>Pointillés gris : range d'ouverture</span><span>Pointillés orange : clôture d'hier</span><span id="lgbar">Barres : volume 1 min</span></div>
+    <div class="legend"><span><b style="background:var(--ink)"></b>Prix</span><span><b style="background:#1240e0"></b>EMA 9</span><span><b style="background:#e07a12"></b>EMA 21</span><span><b style="background:#8b5cf6"></b>VWAP</span><span><b style="background:#8b5cf6;opacity:.35;height:8px"></b>Bandes VWAP ±2σ</span><span>▲▼ signaux</span><span>Pointillés gris : range d'ouverture</span><span>Pointillés bleus : haut et bas du pré-marché</span><span>Pointillés orange : clôture d'hier</span><span id="lgbar">Barres : volume 1 min</span></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Graphique du prix"></svg></div>
   </div>
 </div></section>
@@ -397,7 +398,7 @@ function zones(b){
 }
 function gapPct(){return S.day&&S.day.o&&S.day.pc?(S.day.o-S.day.pc)/S.day.pc*100:null}
 function closeMin(){return EARLY[dstr(new Date())]||960}
-function phase(){const {wd,m}=NY(Date.now());if(wd==='Sat'||wd==='Sun'||m<570||m>=closeMin())return 'closed';const g=gapPct();if(m<585||(g!=null&&Math.abs(g)>=3&&m<600))return 'early';if(m>=closeMin()-30)return 'late';if(m>=690&&m<810)return 'lunch';return 'normal'}
+function phase(){const {wd,m}=NY(Date.now());if(wd==='Sat'||wd==='Sun')return 'closed';if(m>=240&&m<570)return 'pre';if(m>=closeMin()&&m<1200)return 'post';if(m<570||m>=closeMin())return 'closed';const g=gapPct();if(m<585||(g!=null&&Math.abs(g)>=3&&m<600))return 'early';if(m>=closeMin()-30)return 'late';if(m>=690&&m<810)return 'lunch';return 'normal'}
 function contextChecks(){
   const b=S.bars,nogo=[];
   const big=bigNews();if(big)nogo.push(`Grosse nouvelle${big.who?' sur '+big.who:''} : le prix bouge sur l'actualité, les signaux techniques sont peu fiables.`);
@@ -440,7 +441,8 @@ function renderPlan(Z,a){
   const cf=[[a.vr>=1,'volume normal ou fort'],[dir==='buy'?hU:!hU,'MACD dans le bon sens'],[a.rs==null?true:dir==='buy'?a.rs>-1.5:a.rs<1.5,'force vs marché cohérente']];
   const nCf=cf.filter(x=>x[0]).length;
   let v,cls,sub;
-  if(early()){v=gapPct()!=null&&Math.abs(gapPct())>=3?'Attendre 10 h':'Attendre 9 h 45';cls='wt';sub='Le début de séance est trop agité : on laisse le marché choisir sa direction.'}
+  if(S.src!=='demo'&&['pre','post','closed'].includes(phase())){v=phase()==='pre'?'Avant l\'ouverture':'Marché fermé';cls='wt';sub='Pas de trade hors de la séance régulière (9 h 30 – 16 h).'}
+  else if(early()){v=gapPct()!=null&&Math.abs(gapPct())>=3?'Attendre 10 h':'Attendre 9 h 45';cls='wt';sub='Le début de séance est trop agité : on laisse le marché choisir sa direction.'}
   else if(ctx.nogo.length){v='Ne pas trader aujourd\'hui';cls='dn';sub=ctx.nogo[0]}
   else if(INV[S.sym]&&phase()==='late'){v='Vendre avant 16 h';cls='dn';sub='FNB inversé : ne jamais le garder après la fermeture.'}
   else if(fresh&&phase()==='late'){v='Ne pas entrer';cls='wt';sub='Trop près de la fermeture pour une nouvelle position.'}
@@ -611,7 +613,7 @@ function renderPace(){renderCal();
 /* ---------- rendu ---------- */
 const f2=x=>x==null||isNaN(x)?'—':x.toLocaleString('fr-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
 const hm=t=>new Date(t).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit'});
-function render(){
+function render(){try{renderExt()}catch(e){}
   const a=analyse(),b=S.bars,L=b.length-1;
   $('name').textContent=S.sym+(S.src==='demo'?' · simulation':' · Finnhub');
   $('lgbar').textContent=`Barres : volume ${S.tf} min`;
@@ -676,6 +678,7 @@ function draw(a,Z){
   g+=b.map((x,i)=>`<rect x="${X(i)-bw/2}" y="${vb-x.v/mv*vh}" width="${bw}" height="${x.v/mv*vh}" fill="${x.c>=x.o?'var(--up)':'var(--dn)'}" opacity=".45"/>`).join('');
   if(Z){const st=10,up=[],dn=[];for(let i=st;i<b.length;i++){up.push(X(i).toFixed(1)+','+Y(Z.vw[i]+2*Z.sd[i]).toFixed(1));dn.unshift(X(i).toFixed(1)+','+Y(Z.vw[i]-2*Z.sd[i]).toFixed(1))}
     if(up.length>1)g+=`<polygon points="${up.concat(dn).join(' ')}" fill="#8b5cf6" opacity=".08"/>`}
+  const pst=extStats(S.pre);if(pst)[pst.h,pst.l].forEach(v=>{if(v>lo&&v<hi)g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1240e0" stroke-dasharray="6 4" opacity=".7"/>`});
   if(a.orr)[a.orr.h,a.orr.l].forEach(v=>{g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--mut)" stroke-dasharray="2 4"/>`});
   if(S.prevClose&&S.prevClose>lo&&S.prevClose<hi)g+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(S.prevClose)}" y2="${Y(S.prevClose)}" stroke="#e07a12" stroke-dasharray="1 5" stroke-width="2"/>`;
   g+=line(a.vw,'#8b5cf6',1.6,1)+line(a.e21,'#e07a12',1.6)+line(a.e9,'#1240e0',1.6)+line(b.map(x=>x.c),'var(--ink)',2);
@@ -707,6 +710,45 @@ const dayKey=()=>`bars_${S.sym}_${S.tf}_${new Date().toLocaleDateString('fr-CA')
 function saveBars(){ls.set(dayKey(),JSON.stringify(S.bars))}
 function loadBars(){try{S.bars=JSON.parse(ls.get(dayKey())||'[]')}catch(e){S.bars=[]}}
 
+/* ---------- avant et après la séance ---------- */
+const _nyc=new Map();function nyM(t){const k=Math.floor(t/6e4);let v=_nyc.get(k);if(v==null){v=NY(t).m;_nyc.set(k,v);if(_nyc.size>3000)_nyc.clear()}return v}
+const sessionOf=t=>{const m=nyM(t);return m>=570&&m<closeMin()?'reg':m>=240&&m<570?'pre':m>=closeMin()&&m<1200?'post':'off'};
+S.pre=[];S.post=[];
+const extKey=()=>`ext_${S.sym}_${new Date().toLocaleDateString('fr-CA')}`;
+function saveExt(){ls.set(extKey(),JSON.stringify({pre:S.pre,post:S.post}))}
+function loadExt(){try{const o=JSON.parse(ls.get(extKey())||'{}');S.pre=o.pre||[];S.post=o.post||[]}catch(e){S.pre=[];S.post=[]}}
+function extStats(b){if(!b.length)return null;return {h:Math.max(...b.map(x=>x.h)),l:Math.min(...b.map(x=>x.l)),c:b[b.length-1].c,v:b.reduce((a,x)=>a+x.v,0),t:b[b.length-1].t}}
+function renderExt(){
+  if(S.src==='demo'){$('ext').style.display='none';return}
+  const el=$('ext'),ph=phase(),pre=extStats(S.pre),post=extStats(S.post),pc=S.prevClose,today=new Date().toLocaleDateString('fr-CA');
+  const night=S.news.filter(n=>!n.mkt&&(!n.who)&&n.at>Date.now()-20*3600e3&&['Avant ouverture','Après fermeture'].includes(session(n.at)));
+  const bigN=night.filter(n=>n.big);
+  const pct=(x,r)=>r?`${x>=r?'+':''}${((x-r)/r*100).toFixed(2)} %`:'—';
+  if(ph==='pre'||(ph==='closed'&&NY(Date.now()).m<570)){
+    let h='<div class="zt">Avant l\'ouverture</div>';
+    if(pre){const g=pc?(pre.c-pc)/pc*100:null;
+      h+=`<div class="zl"><span>Pré-marché<b class="num ${g>=0?'up':'dn'}">${f2(pre.c)} (${pct(pre.c,pc)})</b></span><span>Haut<b class="num">${f2(pre.h)}</b></span><span>Bas<b class="num">${f2(pre.l)}</b></span></div><div class="meta">Volume pré-marché : ${pre.v.toLocaleString('fr-CA')} actions${pre.v<5e4?' (faible : le prix d\'avant l\'ouverture est peu fiable)':''}</div>`;
+      const plan=g==null?'':g>=3?'Gros écart à la hausse : pas d\'achat avant 10 h. Si le prix tient au-dessus du haut du pré-marché, c\'est un signe de force ; s\'il retombe sous le bas du pré-marché, l\'écart se referme souvent.':g<=-3?'Gros écart à la baisse : pas d\'achat avant 10 h. Surveille les FNB inversés ; un retour au-dessus du haut du pré-marché signalerait un rebond.':'Ouverture normale : attends 9 h 45 (range d\'ouverture), puis suis le plan de trade.';
+      h+=`<p style="margin:8px 0 0"><b>Plan pour l'ouverture :</b> ${plan}</p>`;
+    }else h+='<p class="meta" style="margin:6px 0 0">Aucune transaction reçue avant l\'ouverture pour l\'instant. Le pré-marché commence à 4 h ; s\'il reste vide, ta source gratuite ne fournit peut-être pas ces transactions pour ce titre.</p>';
+    h+=`<p style="margin:6px 0 0">${night.length?`${night.length} nouvelle(s) depuis la fermeture d'hier${bigN.length?` dont <b class="dn">${bigN.length} importante(s)</b> : prudence à l'ouverture`:''}.`:'Aucune nouvelle sur le titre depuis la fermeture d\'hier.'}</p>`;
+    h+='<p class="meta" style="margin:6px 0 0">Le plan de trade démarre à 9 h 30 ; premier verdict vers 9 h 50 (il faut 21 barres d\'une minute).</p>';
+    el.innerHTML=h;el.style.display='';return;
+  }
+  if(ph==='post'||(ph==='closed'&&post)){
+    const lc=S.bars.length?S.bars[S.bars.length-1].c:pc;
+    let h='<div class="zt">Après la fermeture</div>';
+    if(post)h+=`<div class="zl"><span>Après-bourse<b class="num ${post.c>=lc?'up':'dn'}">${f2(post.c)} (${pct(post.c,lc)})</b></span><span>Haut<b class="num">${f2(post.h)}</b></span><span>Bas<b class="num">${f2(post.l)}</b></span></div>`;
+    else h+='<p class="meta" style="margin:6px 0 0">Aucune transaction reçue après 16 h pour l\'instant.</p>';
+    const ne=nextEarn(S.sym);if(ne&&ne.date===today&&ne.hour==='amc')h+='<p style="margin:6px 0 0"><b class="dn">Résultats publiés ce soir</b> : l\'ouverture de demain peut être très différente du prix de fermeture.</p>';
+    if(post&&lc&&Math.abs((post.c-lc)/lc*100)>=3)h+='<p style="margin:6px 0 0"><b class="wt">Mouvement de plus de 3 % après la fermeture</b> : probable gros écart demain matin.</p>';
+    const aft=S.news.filter(n=>!n.mkt&&!n.who&&session(n.at)==='Après fermeture'&&n.at>Date.now()-12*3600e3);
+    h+=`<p style="margin:6px 0 0">${aft.length?`${aft.length} nouvelle(s) depuis 16 h${aft.some(n=>n.big)?' dont au moins une importante':''}.`:'Aucune nouvelle sur le titre depuis 16 h.'}</p><p class="meta" style="margin:6px 0 0">Rappel : en day trading, on ne garde rien après 16 h.</p>`;
+    el.innerHTML=h;el.style.display='';return;
+  }
+  if(pre){el.innerHTML=`<div class="meta">Pré-marché d'aujourd'hui : haut ${f2(pre.h)} · bas ${f2(pre.l)} (lignes bleues sur le graphique). Ces niveaux servent souvent de support ou de résistance.</div>`;el.style.display=''}else el.style.display='none';
+}
+
 /* ---------- classement multi-titres ---------- */
 S.mb={};S.subs=new Set();
 function addTo(arr,p,v,t){const span=S.tf*60e3,st=Math.floor(t/span)*span,L=arr[arr.length-1];
@@ -736,7 +778,7 @@ function evalSym(sym){
 function renderRank(){
   const list=[S.sym,...rankList()].map(evalSym).sort((a,b)=>b.sc-a.sc);
   const ready=list.filter(x=>x.reg).length;
-  $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(phase()==='closed'?' Marché fermé : classement de la dernière séance.':'');
+  $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(['pre','post','closed'].includes(phase())?' Hors séance : classement de la dernière séance régulière.':'');
   $('rank').innerHTML=list.slice(0,8).map((x,i)=>`<li data-go="${esc(x.sym)}" class="${i===0&&x.cls==='up'?'top':''}"><span><span class="s">${esc(x.sym)}</span>${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
     <span class="num ${x.q&&x.q.dp>=0?'up':'dn'}">${x.q&&x.q.dp!=null?(x.q.dp>=0?'+':'')+x.q.dp.toFixed(2)+' %':''}</span>
     <span class="d"><b class="${x.cls}">${esc(x.v)}</b>${x.det?' · '+esc(x.det):''}${x.rs!=null?` · vs marché ${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt`:''}</span></li>`).join('')||'<li><span class="d">Aucun titre à analyser.</span></li>';
@@ -751,7 +793,7 @@ async function get(path,params){
 }
 async function quote(){
   try{const q=await get('/quote',{symbol:S.sym});if(!q||!q.c){status('Symbole introuvable ou sans données.');return}
-    S.prevClose=q.pc;S.day={h:q.h,l:q.l,o:q.o,c:q.c,pc:q.pc,dp:q.dp};if(Date.now()-S.lastTrade>60e3){if(!S.bars.length)addTrade(q.c,0,q.t*1000||Date.now());else{const L=S.bars[S.bars.length-1];L.c=q.c}S.last=new Date(q.t*1000)}
+    S.prevClose=q.pc;S.day={h:q.h,l:q.l,o:q.o,c:q.c,pc:q.pc,dp:q.dp};if(Date.now()-S.lastTrade>60e3&&sessionOf(q.t*1000||Date.now())==='reg'){if(!S.bars.length)addTrade(q.c,0,q.t*1000||Date.now());else{const L=S.bars[S.bars.length-1];L.c=q.c}S.last=new Date(q.t*1000)}
     render()}catch(e){status(e.message)}
 }
 const ymd=d=>d.toLocaleDateString('fr-CA');
@@ -786,8 +828,8 @@ function connectWS(){
   const ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(key()));S.ws=ws;
   ws.onopen=()=>{S.subs=new Set();subscribeAll();status(marketOpen()?'Connecté en temps réel.':'Connecté. Marché fermé : ouverture à 9 h 30 (heure de l\'Est), du lundi au vendredi.')};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type!=='trade')return;
-    let mine=false;m.data.forEach(d=>{if(d.s===S.sym){addTrade(d.p,d.v||0,d.t);mine=true}else if(S.subs.has(d.s))addTo(S.mb[d.s]=S.mb[d.s]||[],d.p,d.v||0,d.t)});
-    if(mine){saveBars();render()}};
+    let mine=false,ext=false;m.data.forEach(d=>{const ss=sessionOf(d.t);if(d.s===S.sym){if(ss==='reg'){addTrade(d.p,d.v||0,d.t);mine=true}else if(ss==='pre'){addTo(S.pre,d.p,d.v||0,d.t);ext=true}else if(ss==='post'){addTo(S.post,d.p,d.v||0,d.t);ext=true}}else if(ss==='reg'&&S.subs.has(d.s))addTo(S.mb[d.s]=S.mb[d.s]||[],d.p,d.v||0,d.t)});
+    if(mine){saveBars();render()}if(ext){saveExt();renderExt()}};
   ws.onclose=()=>{if(S.ws===ws){status('Connexion perdue, reconnexion…');setTimeout(()=>{if(S.ws===ws)connectWS()},5000)}};
 }
 
@@ -812,12 +854,12 @@ function demo(){
 function start(){
   S.timers.forEach(clearInterval);S.timers=[];if(S.ws){const w=S.ws;S.ws=null;try{w.close()}catch(e){}}
   S.sym=$('sym').value.trim().toUpperCase()||'NVDA';$('sym').value=S.sym;S.src=$('src').value;S.tf=+$('tf').value;
-  S.news=[];S.seen=new Set();S.prevClose=null;S.last=null;S.lastTrade=0;S.pq={};S.earn=null;
+  S.pre=[];S.post=[];S.news=[];S.seen=new Set();S.prevClose=null;S.last=null;S.lastTrade=0;S.pq={};S.earn=null;
   $('cost').value=ls.get('cost_'+S.sym)||'';S.met=null;S.reco=null;S.day=null;S.peers=peersFor(S.sym).filter(p=>p!==S.sym);$('peers').value=S.peers.join(', ');renderSector();$('earn').innerHTML='<li><span></span><span class="t">Chargement…</span></li>';
   ls.set('sym',S.sym);ls.set('src',S.src);renderNews();renderWatch();
   if(S.src==='demo'){demo();render();return}
   if(!key()){S.bars=[];render();status('Ajoute ta clé Finnhub gratuite dans Réglages (plus bas) ou essaie le mode Démo.');return}
-  loadBars();loadMB();render();connectWS();S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
+  loadBars();loadMB();loadExt();render();connectWS();S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
   peerQuotes();setTimeout(()=>scan(),12000);S.timers.push(setInterval(()=>scan(),60e3));setTimeout(peerNews,3000);setTimeout(earnings,6000);setTimeout(fundamentals,9000);
   S.timers.push(setInterval(quote,20e3),setInterval(news,120e3),setInterval(peerQuotes,60e3),setInterval(peerNews,300e3),setInterval(earnings,3600e3),setInterval(fundamentals,3600e3));
 }
