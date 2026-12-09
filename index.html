@@ -151,7 +151,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </div>
   <div>
     <h2>Rotation des secteurs</h2>
-    <p class="meta" style="margin:-4px 0 8px">Les professionnels déplacent leur argent d'un secteur à l'autre. Chaque secteur est comparé au S&amp;P 500 aujourd'hui. <b id="rotsum"></b></p>
+    <p class="meta" style="margin:-4px 0 8px">Les professionnels déplacent leur argent d'un secteur à l'autre. 22 secteurs et thèmes (banques, énergie, défense, santé, aérien, nucléaire…) sont comparés au S&amp;P 500 aujourd'hui : les 6 plus forts et les 3 plus faibles sont affichés. <b id="rotsum"></b></p>
     <ul class="news" id="rot"></ul>
     <h2 style="margin-top:20px">À surveiller aujourd'hui</h2>
     <p class="meta" style="margin:-4px 0 8px">Sélection automatique parmi 30 titres très échangés : ceux qui bougent assez et se démarquent du marché, sans résultats dans les 3 jours. Ce sont des idées à analyser, pas des recommandations d'achat. <span id="scanat"></span></p>
@@ -508,13 +508,16 @@ function renderSigs(Z){journal(Z);renderStats();
 }
 
 /* ---------- ma liste et suggestions ---------- */
-const SECT={XLK:['Technologie',['AAPL','MSFT','ORCL','CRM']],SMH:['Semi-conducteurs',['NVDA','AMD','MU','AVGO']],XLF:['Banques et finance',['JPM','BAC','GS','MS']],XLE:['Énergie',['XOM','CVX','OXY','SLB']],XLV:['Santé',['LLY','UNH','JNJ','ABBV']],XLI:['Industrie',['CAT','GE','BA','HON']],XLY:['Consommation discrétionnaire',['AMZN','TSLA','HD','MCD']],XLP:['Consommation de base',['WMT','COST','PG','KO']],XLU:['Services publics',['NEE','DUK','SO']],XLB:['Matériaux',['FCX','LIN','NUE']],XLRE:['Immobilier',['PLD','AMT','EQIX']],XLC:['Communications',['META','GOOGL','NFLX']],GDX:['Mines d\'or',['NEM','AEM']]};
+const SECT={XLK:['Technologie',['AAPL','MSFT','ORCL','CRM']],SMH:['Semi-conducteurs',['NVDA','AMD','MU','AVGO']],XLF:['Banques et finance',['JPM','BAC','GS','MS']],XLE:['Énergie',['XOM','CVX','OXY','SLB']],XLV:['Santé',['LLY','UNH','JNJ','ABBV']],XLI:['Industrie',['CAT','GE','BA','HON']],XLY:['Consommation discrétionnaire',['AMZN','TSLA','HD','MCD']],XLP:['Consommation de base',['WMT','COST','PG','KO']],XLU:['Services publics',['NEE','DUK','SO']],XLB:['Matériaux',['FCX','LIN','NUE']],XLRE:['Immobilier',['PLD','AMT','EQIX']],XLC:['Communications',['META','GOOGL','NFLX']],GDX:['Mines d\'or',['NEM','AEM']],
+  ITA:['Défense et aérospatiale',['LMT','RTX','NOC','GD']],XBI:['Biotechnologies',['VRTX','REGN','AMGN','GILD']],KRE:['Banques régionales',['USB','PNC','TFC','KEY']],JETS:['Compagnies aériennes',['DAL','UAL','AAL','LUV']],
+  XHB:['Construction résidentielle',['DHI','LEN','PHM']],XRT:['Commerce de détail',['TGT','TJX','ROST']],IGV:['Logiciels',['NOW','ADBE','PANW','INTU']],URA:['Nucléaire et uranium',['CCJ','CEG','VST']],TAN:['Énergie solaire',['FSLR','ENPH']]};
 const sectOf=sym=>{for(const [e,[n,l]] of Object.entries(SECT))if(l.includes(sym))return e;if(SEMIS.includes(sym))return 'SMH';if(TECH.includes(sym))return 'XLK';return null};
 function sectRank(){return Object.keys(SECT).filter(e=>S.wq[e]&&S.wq[e].dp!=null).map(e=>({e,name:SECT[e][0],dp:S.wq[e].dp,rs:S.wq[e].dp-(S.spy??0)})).sort((a,b)=>b.rs-a.rs)}
 function renderSect(){
   const r=sectRank();if(!r.length){$('rot').innerHTML='<li><span></span><span class="t">Chargement des secteurs…</span></li>';return}
   const mx=Math.max(1,...r.map(x=>Math.abs(x.rs)));
-  $('rot').innerHTML=r.map((x,i)=>`<li><span class="tag ${x.rs>=0?'up':'dn'}">${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt</span><div><b>${esc(x.name)}</b> <span class="meta">(${x.e}, ${x.dp>=0?'+':''}${x.dp.toFixed(2)} %)</span>
+  const shown=r.length>9?[...r.slice(0,6),...r.slice(-3)]:r;
+  $('rot').innerHTML=shown.map((x,i)=>`<li><span class="tag ${x.rs>=0?'up':'dn'}">${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt</span><div><b>${esc(x.name)}</b> <span class="meta">(${x.e}, ${x.dp>=0?'+':''}${x.dp.toFixed(2)} %)</span>
     <div style="height:6px;border-radius:3px;margin-top:4px;background:${x.rs>=0?'var(--up)':'var(--dn)'};width:${Math.max(4,Math.abs(x.rs)/mx*100)}%;opacity:.6"></div>
     ${i<2&&x.rs>=0.5?`<div class="t">L'argent y entre : ${SECT[x.e][1].map(s=>`<button type="button" class="lnk" data-go="${s}" style="min-height:28px;margin-right:8px;text-decoration:underline">${s}</button>`).join('')}</div>`:''}</div></li>`).join('');
   const top=r[0],tech=r.filter(x=>['XLK','SMH'].includes(x.e)),techWeak=tech.length&&tech.every(x=>x.rs<=-1);
