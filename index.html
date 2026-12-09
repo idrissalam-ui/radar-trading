@@ -547,8 +547,10 @@ const tagInv=(sym,t)=>INV[sym]&&t?{...t,why:[`FNB inversé ×${INV[sym].lev} (pr
 async function scan(force){
   if(S.src!=='fh'||S.scanBusy||(!force&&Date.now()-S.scanAt<180e3))return;S.scanBusy=true;
   try{const to=new Date(Date.now()+3*864e5),r=await get('/calendar/earnings',{from:ymd(new Date()),to:ymd(to)});S.earnSoon=new Set((r&&r.earningsCalendar||[]).map(e=>e.symbol))}catch(e){}
-  const list=[...new Set([...Object.keys(SECT),...getWatch(),...UNIVERSE])];
-  for(const sym of list){try{const q=await get('/quote',{symbol:sym});if(q&&q.c)S.wq[sym]=q}catch(e){if(/Trop de requêtes/.test(e.message))break}await new Promise(r=>setTimeout(r,350))}
+  let got=new Set();
+  try{const r=await fetch(DATA_BASE+'summary.json?v='+Math.floor(Date.now()/12e4));if(r.ok){const j=await r.json();Object.entries(j.q||{}).forEach(([k,q])=>{S.wq[k]=q;got.add(k)});if(S.spy==null&&j.q&&j.q.SPY)S.spy=j.q.SPY.dp;renderSect();renderWatch();renderRank()}}catch(e){}
+  const miss=[...new Set([...getWatch(),...Object.keys(INV)])].filter(x=>!got.has(x));
+  for(const sym of miss){try{const q=await get('/quote',{symbol:sym});if(q&&q.c)S.wq[sym]=q}catch(e){if(/Trop de requêtes/.test(e.message))break}await new Promise(r=>setTimeout(r,1500))}
   S.scanAt=Date.now();S.scanBusy=false;renderSect();renderWatch();subscribeAll();renderRank();
 }
 function demoScan(){[...new Set([...Object.keys(SECT),...getWatch(),...UNIVERSE])].forEach(sym=>{const pc=50+Math.random()*500,dp=(Math.random()-.5)*7,c=pc*(1+dp/100),r=pc*(.01+Math.random()*.06),l=Math.min(c,pc)-r*Math.random(),h=Math.max(c,pc)+r*Math.random();S.wq[sym]={c,dp,pc,h,l}});S.earnSoon=new Set(['AVGO']);S.scanAt=Date.now();renderSect();renderWatch()}
