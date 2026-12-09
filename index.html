@@ -110,12 +110,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .rk .s{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:18px}
 .rk .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
 </style>
+<style>
+.act{border-radius:14px;padding:14px 16px;border:2px solid var(--line);background:var(--zone)}
+.act.up{border-color:var(--up)}.act.wt{border-color:var(--wait)}
+.act .at{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(22px,5vw,28px);line-height:1.15;margin-bottom:4px}
+.act.up .at{color:var(--up)}.act.wt .at{color:var(--wait)}
+.act .zl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 4px;font-size:13px;color:var(--mut)}.act .zl b{display:block;font-size:17px;color:var(--ink)}
+.actb{margin-top:10px;min-height:40px}
+.evs{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;display:grid;gap:4px}
+</style>
+<section class="band" style="padding-bottom:0"><div class="wrap">
+  <h2>Que faire maintenant ?</h2>
+  <div class="act" id="act"><div class="at">Analyse en cours…</div></div>
+</div></section>
+
 <section class="band" style="padding-bottom:0"><div class="wrap">
   <h2>Le meilleur titre maintenant</h2>
   <p class="meta" style="margin:-4px 0 8px">Le même plan de trade, appliqué en direct à tes titres, aux FNB inversés et aux titres qui bougent le plus. Touche un titre pour l'ouvrir. <span id="rkinfo"></span></p>
   <ul class="rk" id="rank"><li><span class="d">Chargement…</span></li></ul>
 </div></section>
 
+<section class="band" style="padding-bottom:0"><div class="wrap"><h2 id="dtitle" style="border-top:1px solid var(--line);padding-top:18px">Analyse détaillée</h2><p class="meta" style="margin:-4px 0 0">Le titre affiché ici change quand tu touches un titre plus haut.</p></div></section>
 <section class="band"><div class="wrap hero">
   <div class="verdict">
     <div class="meta" id="name">—</div>
@@ -456,7 +471,7 @@ function renderPlan(Z,a){
   const nCf=cf.filter(x=>x[0]).length;
   let v,cls,sub;
   if(S.src!=='demo'&&['pre','post','closed'].includes(phase())){v=phase()==='pre'?'Avant l\'ouverture':'Marché fermé';cls='wt';sub='Concerne tous les titres : pas de trade hors de la séance régulière (9 h 30 – 16 h).'}
-  else if(S.src!=='demo'&&isFed(new Date())&&NY(Date.now()).m>=825&&NY(Date.now()).m<900){v='Attendre 15 h (tout le marché)';cls='wt';sub='Concerne tous les titres, y compris les FNB inversés : annonce de la Fed à 14 h et conférence de presse à 14 h 30. Le marché peut partir dans les deux sens en quelques secondes.'}
+  else if(S.src!=='demo'&&marketBlock()&&!['pre','post','closed','early','late'].includes(phase())){const mb=marketBlock();v=mb[0]+' (tout le marché)';cls='wt';sub='Concerne tous les titres, y compris les FNB inversés. '+mb[1]}
   else if(early()){v=gapPct()!=null&&Math.abs(gapPct())>=3?'Attendre 10 h':'Attendre 9 h 45';cls='wt';sub='Concerne tous les titres : le début de séance est trop agité, on laisse le marché choisir sa direction.'}
   else if(ctx.nogo.length){v=(ctx.nogo[0].startsWith('Grosse')?'Attendre 30 min sur ':'Ne pas trader ')+S.sym;cls='dn';sub=`Concerne ${S.sym} seulement, pas tout le marché. ${ctx.nogo.join(' ')} Les autres titres restent possibles : regarde « Le meilleur titre maintenant »${S.spy!=null&&S.spy<=-0.7?' ou les FNB inversés (SQQQ, SOXS), car le marché baisse':''}.`}
   else if(INV[S.sym]&&phase()==='late'){v='Vendre avant 16 h';cls='dn';sub='FNB inversé : ne jamais le garder après la fermeture.'}
@@ -598,7 +613,7 @@ function calInfo(d){
   if(m===11&&d.getDate()<=20)ev.push(['Décembre : ventes à perte fiscale sur les titres perdants de l\'année, qui peuvent rebondir en janvier.','pm']);
   if((m===11&&T<=4)||(m===0&&k<=1))ev.push(['« Rallye du père Noël » (5 derniers jours de décembre et 2 premiers de janvier) : historiquement souvent positif.','tm']);
   if(FIXED[dstr(d)])ev.push(FIXED[dstr(d)]);
-  if(isFed(d))ev.push(['Décision de la Fed à 14 h, conférence de presse à 14 h 30 : pas de nouvelle position de 13 h 45 à 15 h.','fed']);
+  if(isFed(d))ev.push(['Décision de la Fed à 14 h, conférence de presse à 14 h 30 : pas de nouvelle position de 13 h 15 à 15 h.','fed']);
   const nx=new Date(d);nx.setDate(nx.getDate()+1);if(isFed(nx))ev.push(['Veille de la décision de la Fed : marché souvent hésitant, volumes plus faibles.','opexw']);
   return ev;
 }
@@ -681,7 +696,7 @@ function renderPace(){renderCal();try{renderBuyWin()}catch(e){}
 /* ---------- rendu ---------- */
 const f2=x=>x==null||isNaN(x)?'—':x.toLocaleString('fr-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
 const hm=t=>new Date(t).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit'});
-function render(){try{renderExt()}catch(e){}
+function render(){try{renderExt()}catch(e){}$('dtitle').textContent='Analyse détaillée : '+S.sym;
   const a=analyse(),b=S.bars,L=b.length-1;
   $('name').textContent=S.sym+(S.src==='demo'?' · simulation':' · Finnhub');
   $('lgbar').textContent=`Barres : volume ${S.tf} min`;
@@ -852,19 +867,55 @@ function evalSym(sym){
   let sc=0,v,cls,det='';
   if(Z.reg==='up')sc+=25;else if(Z.reg==='range')sc+=5;else sc-=30;
   if(rs!=null)sc+=rs>=1?10:rs<=-1?-10:0;
-  if(fresh&&last.t==='buy'){sc+=60;v='Signal d\'achat maintenant';cls='up';det=`${last.name} · entrée ${f2(last.p)} · stop ${f2(last.stop)} · objectif ${f2(last.tgt)}`}
+  let sig=null;if(fresh&&last.t==='buy'){sig=last;sc+=60;v='Signal d\'achat maintenant';cls='up';det=`${last.name} · entrée ${f2(last.p)} · stop ${f2(last.stop)} · objectif ${f2(last.tgt)}`}
   else if(Z.reg==='up'){v='Tendance haussière : attendre un repli';cls='wt';det=`Repli visé vers ${f2(Math.max(Z.vwL,Z.E21[L]))} $ (VWAP)`}
   else if(Z.reg==='range'){v='Sans tendance : attendre le bas de la zone';cls='wt'}
   else{v='En baisse : éviter d\'acheter';cls='dn'}
   if(er){sc-=100;v='Résultats dans 3 jours : à éviter';cls='dn'}
   if(phase()==='late'&&cls==='up'){v='Signal, mais trop tard pour entrer';cls='wt';sc-=40}
-  const fedW=isFed(new Date())&&NY(Date.now()).m>=825&&NY(Date.now()).m<900;
-  if(cls==='up'&&(early()||fedW)){v=fedW?'Signal, mais attendre 15 h (Fed)':'Signal, mais attendre la fin du début de séance';cls='wt';sc-=30}
+  const fedW=S.src!=='demo'&&!!todayEvents().find(e=>e.scope==='m'&&NY(Date.now()).m>=e.from&&NY(Date.now()).m<e.to);
+  if(cls==='up'&&(early()||fedW)){v=fedW?'Signal, mais événement de marché en cours : attendre':'Signal, mais attendre la fin du début de séance';cls='wt';sc-=30}
   if(sym===S.sym){const c=contextChecks();if(c.nogo.length&&cls==='up'){v='Signal, mais '+c.nogo[0].charAt(0).toLowerCase()+c.nogo[0].slice(1);cls='wt';sc-=40}}
-  return {sym,sc,v,cls,det,q,rs,er,reg:Z.reg};
+  return {sym,sc,v,cls,det,q,rs,er,reg:Z.reg,sig,lv:Math.max(Z.vwL,Z.E21[L])};
+}
+const hhmm=m=>`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`;
+function todayEvents(){
+  const d=new Date(),ev=[],y=d.getFullYear(),mo=d.getMonth();if(!isTD(d))return ev;
+  if(isFed(d))ev.push({t:840,from:795,to:900,review:'15 h 00',label:'Décision de la Fed (14 h), conférence de presse (14 h 30)',scope:'m'});
+  const nf=firstFriTD(y,mo);if(nf&&dstr(nf)===dstr(d))ev.push({t:510,from:510,to:600,review:'10 h 00',label:'Rapport sur l\'emploi américain (8 h 30)',scope:'m'});
+  const tf=thirdFri(y,mo);if(dstr(tf)===dstr(d))ev.push({t:900,from:930,to:960,review:'demain 9 h 45',label:[2,5,8,11].includes(mo)?'Quadruple sorcellerie : fin de séance très agitée':'Expiration des options : fin de séance agitée',scope:'m'});
+  if(EARLY[dstr(d)])ev.push({t:EARLY[dstr(d)],from:EARLY[dstr(d)]-30,to:EARLY[dstr(d)],review:'prochaine séance',label:'Séance écourtée : fermeture à '+hhmm(EARLY[dstr(d)]),scope:'m'});
+  const ne=nextEarn(S.sym);if(ne&&ne.date===dstr(d)){if(ne.hour==='amc')ev.push({t:960,from:930,to:960,review:'demain 10 h 00',label:`Résultats de ${S.sym} après la fermeture : ne garde rien ce soir`,scope:'s'});else if(ne.hour==='bmo')ev.push({t:540,from:570,to:600,review:'10 h 00',label:`Résultats de ${S.sym} publiés ce matin`,scope:'s'})}
+  const big=bigNews();if(big&&Date.now()-big.at<30*60e3){const bm=NY(big.at).m;ev.push({t:bm,from:bm,to:bm+30,review:hhmm(bm+30),label:`Grosse nouvelle${big.who?' sur '+big.who:big.mkt?' (marché)':' sur '+S.sym}`,scope:big.mkt?'m':'s'})}
+  return ev.sort((a,b)=>a.t-b.t);
+}
+function marketBlock(){
+  if(S.src==='demo')return null;const ph=phase(),m=NY(Date.now()).m;
+  if(ph==='pre')return ['Avant l\'ouverture','Le marché ouvre à 9 h 30. Prépare-toi avec l\'encadré « Avant l\'ouverture ».'];
+  if(ph==='post'||ph==='closed')return ['Marché fermé','Aucune position de day trading ne doit rester ouverte.'];
+  const cur=todayEvents().find(e=>e.scope==='m'&&m>=e.from&&m<e.to);if(cur)return [m<cur.t?`${cur.label.split(' (')[0]} dans ${cur.t-m} min : pas de nouvelle position`:`${cur.label.split(' :')[0]} : attendre`,`${cur.label}. Revoir la situation à ${cur.review}. Si tu as une position, garde ton stop en place ou ferme-la.`];
+  if(ph==='early')return ['Début de séance : attendre','Les 15 premières minutes sont trop agitées. Premiers signaux vers 9 h 45.'];
+  if(ph==='late')return ['Fin de séance : plus de nouvelle position','Vends tes positions de day trading avant 16 h.'];
+  return null;
+}
+function renderAction(list){
+  const el=$('act'),mb=marketBlock(),cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1');
+  const top=list.find(x=>x.cls==='up'&&x.sig),watch=list.find(x=>x.reg==='up'&&!x.er)||list.find(x=>x.reg);
+  let cls,h;
+  if(mb){cls='wt';h=`<div class="at">${esc(mb[0])}</div><div>${esc(mb[1])} <span class="meta">(concerne tous les titres)</span></div>`}
+  else if(top){const g=top.sig,per=Math.abs(g.p-g.stop),n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/g.p)):null;cls='up';
+    h=`<div class="at">Acheter ${esc(top.sym)} maintenant${INV[top.sym]?' (FNB inversé)':''}</div><div>${esc(g.name)}</div>
+      <div class="zl"><span>Entrée<b class="num">${f2(g.p)}</b></span><span>Stop<b class="num dn">${f2(g.stop)}</b></span><span>Objectif<b class="num up">${f2(g.tgt)}</b></span></div>
+      <div class="meta" style="color:var(--ink)">${n!=null?`Taille : <b>${n} action(s)</b> · perte max ≈ ${f2(n*per)} $`:'Entre ton capital dans Réglages pour la taille de position.'} · Place ton stop dès l'achat.</div>
+      <button type="button" data-go="${esc(top.sym)}" class="actb">Voir l'analyse de ${esc(top.sym)}</button>`}
+  else{cls='';h=`<div class="at">Aucun achat pour l'instant</div><div>${watch?`À surveiller : <b>${esc(watch.sym)}</b> — ${esc(watch.v)}${watch.reg==='up'?` (repli visé vers ${f2(watch.lv)} $)`:''}.`:'Aucun titre ne donne de signal. Attendre est aussi une décision.'}</div>${watch?`<button type="button" data-go="${esc(watch.sym)}" class="actb">Voir ${esc(watch.sym)}</button>`:''}`}
+  const m=NY(Date.now()).m,evs=todayEvents().filter(e=>e.to>m);
+  if(evs.length&&S.src!=='demo')h+=`<div class="evs">${evs.map(e=>`<div>${e.from<=m?'🔴':'⚠'} <b>${e.from<=m?'En cours':e.t>m?'Dans '+(e.t-m>=60?Math.floor((e.t-m)/60)+' h '+String((e.t-m)%60).padStart(2,'0'):(e.t-m)+' min'):'Maintenant'}</b> · ${esc(e.label)}${e.scope==='s'?' <span class="meta">(ce titre)</span>':''} · pause ${hhmm(e.from)}–${hhmm(e.to)} · revoir à ${esc(e.review)}</div>`).join('')}</div>`;
+  el.className='act '+cls;el.innerHTML=h;
 }
 function renderRank(){
   const list=[S.sym,...rankList()].map(evalSym).sort((a,b)=>b.sc-a.sc);
+  try{renderAction(list)}catch(e){}
   const ready=list.filter(x=>x.reg).length;
   $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(['pre','post','closed'].includes(phase())?' Hors séance : classement de la dernière séance régulière.':'');
   $('rank').innerHTML=list.slice(0,8).map((x,i)=>`<li data-go="${esc(x.sym)}" class="${i===0&&x.cls==='up'?'top':''}"><span><span class="s">${esc(x.sym)}</span>${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
