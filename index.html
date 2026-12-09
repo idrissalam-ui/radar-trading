@@ -262,7 +262,7 @@ const PEERS={SOXS:['SMH','NVDA','MU'],SQQQ:['QQQ','NVDA','AAPL'],PSQ:['QQQ','AAP
 const peersFor=s=>{const v=ls.get('peers_'+s);return v!=null?v.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase()).slice(0,5):(PEERS[s]||['SPY','QQQ'])};
 const NY=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return {wd:p.weekday,m:(+p.hour%24)*60+ +p.minute}};
 const session=t=>{const {wd,m}=NY(t);if(wd==='Sat'||wd==='Sun')return 'Fin de semaine';return m<570?'Avant ouverture':m>=960?'Après fermeture':'Pendant la séance'};
-const BIG=/(earnings|quarterly results|guidance|forecast|acqui|merger|buyout|takeover|fda|sec |probe|investigat|lawsuit|sues|downgrade|upgrade|bankrupt|recall|ceo |resign|stock split|halt|offering|tariff|federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll)/i;
+const BIG=/(buyback|repurchase|rachat d'actions|lockup|earnings|quarterly results|guidance|forecast|acqui|merger|buyout|takeover|fda|sec |probe|investigat|lawsuit|sues|downgrade|upgrade|bankrupt|recall|ceo |resign|stock split|halt|offering|tariff|federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll)/i;
 const POL=/(trump|white house|administration|government stake|equity stake|executive order|export control|export ban|export rule|chip ban|china|beijing|taiwan|sanction|embargo|tariff|trade war|trade deal|congress|senate|house committee|lawmakers|testif|hearing|commerce department|commerce secretary|antitrust|\bdoj\b|justice department|\bftc\b|regulator|chips act|subsid|national security|war\b|missile|strike on|invasion|shutdown|debt ceiling|opec|oil price)/i;
 const CRYPTO=/(bitcoin|\bbtc\b|crypto|ether(eum)?\b|stablecoin|tether|binance|coinbase|microstrategy|strategy inc|digital asset)/i;
 const CRYPTO_BIG=/(crash|plunge|tumble|plummet|sink|soar|surge|record|hack|exploit|collapse|bankrupt|liquidat|ban\b|crackdown|\bsec\b|etf|reserve|default|depeg)/i;
@@ -388,14 +388,15 @@ function zones(b){
       if(s.lo>=pp.need&&s.upT)return ['buy','Bas de range, retour vers le VWAP'];
       if(s.hi>=pp.need&&s.dnT)return ['sell','Haut de range, retour vers le VWAP'];
     }return null}
-  const sigs=[];let lastI=-99;
+  const sigs=[];let lastI=-99,busy=-1,losses=0;
   for(let i=20;i<n;i++){const s=state(i),g=regime(i),st=setup(i,s,g);
-    if(!st||i-lastI<5)continue;lastI=i;const [t,name]=st;
+    if(!st||i-lastI<5||i<=busy||sigs.length>=3||losses>=2)continue;lastI=i;const [t,name]=st;
     const p=c[i],A=AT[i]||sd[i]*.5;let stop=t==='buy'?mn(lows,i-5,i)-.25*A:mx(highs,i-5,i)+.25*A;
     if(Math.abs(p-stop)<.5*A)stop=t==='buy'?p-.5*A:p+.5*A;const risk=Math.abs(p-stop);
     let tgt=t==='buy'?p+pp.rr*risk:p-pp.rr*risk;
     if(g==='range'&&!/Capitulation/.test(name)){const v=vw[i];if(t==='buy'&&v>tgt)tgt=v;if(t==='sell'&&v<tgt)tgt=v}
-    let res='en cours';for(let j=i+1;j<n;j++){if(t==='buy'){if(b[j].l<=stop){res='raté';break}if(b[j].h>=tgt){res='réussi';break}}else{if(b[j].h>=stop){res='raté';break}if(b[j].l<=tgt){res='réussi';break}}}
+    let res='en cours',xj=n;for(let j=i+1;j<n;j++){if(t==='buy'){if(b[j].l<=stop){res='raté';xj=j;break}if(b[j].h>=tgt){res='réussi';xj=j;break}}else{if(b[j].h>=stop){res='raté';xj=j;break}if(b[j].l<=tgt){res='réussi';xj=j;break}}}
+    busy=xj;losses=res==='raté'?losses+1:res==='réussi'?0:losses;
     const lc=c[n-1],pct=res==='réussi'?Math.abs(tgt-p)/p*100:res==='raté'?-risk/p*100:(t==='buy'?lc-p:p-lc)/p*100;
     sigs.push({i,t,p,stop,tgt,res,pct,name,reg:g,why:s.why,at:b[i].t});
   }
