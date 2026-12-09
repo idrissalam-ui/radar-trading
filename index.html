@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612091348">
+<meta name="appv" content="202612091351">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -100,7 +100,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </div>
   <div class="wrap presets" id="presets"></div>
   <div class="wrap stat" id="stat"></div>
-  <div class="wrap" style="margin-top:8px"><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
+  <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
 <div class="alert" id="alert" role="alert"></div>
 
@@ -309,6 +309,7 @@ const APPV=document.querySelector('meta[name=appv]').content;
 async function checkUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text(),m=t.match(/name="appv" content="(\d+)"/);
   if(m&&m[1]>APPV){await fetch(location.pathname,{cache:'reload'}).catch(()=>{});const al=$('alert');al.className='alert on pos';al.innerHTML='Nouvelle version de l\'appli disponible. <button type="button" id="updnow" style="min-height:36px;margin-left:8px;background:#fff;color:#0b1020;border:0">Mettre à jour</button>';$('updnow').onclick=()=>location.reload()}}catch(e){}}
 setTimeout(checkUpdate,4000);setInterval(checkUpdate,5*60e3);
+$('refresh').onclick=async()=>{$('refresh').textContent='Actualisation…';try{await fetch(location.pathname,{cache:'reload'})}catch(e){}location.replace(location.pathname+'?v='+Date.now())};
 let wl=null;
 async function wakeOn(){try{wl=await navigator.wakeLock.request('screen');$('wake').textContent='Écran gardé allumé ✓';wl.addEventListener('release',()=>{$('wake').textContent='Garder l\'écran allumé'})}catch(e){$('wake').textContent='Non disponible : désactive le verrouillage auto dans Réglages iPhone'}}
 $('wake').onclick=()=>{if(wl&&!wl.released){wl.release();wl=null}else wakeOn()};
