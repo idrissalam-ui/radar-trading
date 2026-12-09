@@ -265,13 +265,14 @@ const BIG=/(earnings|quarterly results|guidance|forecast|acqui|merger|buyout|tak
 const POL=/(trump|white house|administration|government stake|equity stake|executive order|export control|export ban|export rule|chip ban|china|beijing|taiwan|sanction|embargo|tariff|trade war|trade deal|congress|senate|house committee|lawmakers|testif|hearing|commerce department|commerce secretary|antitrust|\bdoj\b|justice department|\bftc\b|regulator|chips act|subsid|national security|war\b|missile|strike on|invasion|shutdown|debt ceiling|opec|oil price)/i;
 const CRYPTO=/(bitcoin|\bbtc\b|crypto|ether(eum)?\b|stablecoin|tether|binance|coinbase|microstrategy|strategy inc|digital asset)/i;
 const CRYPTO_BIG=/(crash|plunge|tumble|plummet|sink|soar|surge|record|hack|exploit|collapse|bankrupt|liquidat|ban\b|crackdown|\bsec\b|etf|reserve|default|depeg)/i;
-const isBig=t=>BIG.test(t)||POL.test(t);
+const WHALE=/(buffett|berkshire|ackman|icahn|activist investor|takes stake|stake in|13f|insider buy|insiders? bought|ceo buys|director buys|elon musk|musk says)/i;
+const isBig=t=>BIG.test(t)||POL.test(t)||WHALE.test(t);
 const MACRO=/(federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll|tariff|recession|treasury yields)/i;
 const POS=/\b(beat|beats|tops|surge|surges|soar|soars|jump|jumps|rall(y|ies)|upgrade[sd]?|raises?|record|strong|approv(al|es|ed)|wins?|partnership|buyback|outperform|bullish|boost|gains?|higher|rebound)\b/gi;
 const NEG=/\b(miss|misses|missed|plunge[sd]?|falls?|drops?|slump|downgrade[sd]?|cuts?|lawsuit|sues|probe|investigation|recall|weak|warns?|warning|lower|loss|bearish|layoffs?|fraud|halt|declines?|sinks?|tumble[sd]?|slides?|crash)\b/gi;
 const tone=t=>{const p=(t.match(POS)||[]).length,n=(t.match(NEG)||[]).length;return p+n?Math.max(-.8,Math.min(.8,(p-n)/(p+n)*.6)):0};
 
-let S={sym:'NVDA',src:'fh',tf:1,bars:[],news:[],seen:new Set(),ws:null,timers:[],prevClose:null,last:null,lastTrade:0,peers:[],pq:{},earn:null,spy:null,btc:null,met:null,reco:null,day:null};
+let S={sym:'NVDA',src:'fh',tf:1,bars:[],news:[],seen:new Set(),ws:null,timers:[],prevClose:null,last:null,lastTrade:0,peers:[],pq:{},earn:null,spy:null,btc:null,ins:null,met:null,reco:null,day:null};
 $('sens').value=ls.get('sens')||'normal';$('rr').value=ls.get('rr')||'1.5';
 $('sens').onchange=()=>{ls.set('sens',$('sens').value);render()};$('rr').onchange=()=>{ls.set('rr',$('rr').value);render()};
 let rz=0;$('resetj').onclick=()=>{if(!rz){rz=1;$('resetmsg').textContent='Touche encore pour confirmer.';setTimeout(()=>{rz=0;$('resetmsg').textContent=''},4000);return}
@@ -630,6 +631,9 @@ function renderPace(){renderCal();
   const r13=+m['13WeekPriceReturnDaily'];if(!isNaN(r13)&&m['13WeekPriceReturnDaily']!=null){if(r13<=-20)con.push(`Tendance de fond baissière : ${r13.toFixed(0)} % sur 3 mois. Un prix bas peut continuer à baisser.`);else if(r13>=15)pro.push(`Tendance de fond haussière : +${r13.toFixed(0)} % sur 3 mois.`)}
   if(big&&big.s<0&&!big.who)con.push('Une nouvelle négative récente sur le titre lui-même peut peser plusieurs semaines.');
   if(dd!=null&&dd<=14)con.push(`Résultats le ${new Date(ne.date+'T12:00:00').toLocaleDateString('fr-CA',{day:'numeric',month:'long'})} : le prix peut bondir ou chuter fortement ce jour-là.`);
+  const I=S.ins,M=v=>v>=1e6?(v/1e6).toFixed(1).replace('.',',')+' M$':Math.round(v/1e3)+' k$';
+  if(I){if(I.nb>=2)pro.push(`${I.nb} dirigeants ont acheté des actions de leur poche ces 90 derniers jours (${M(I.vb)}) : un signal historiquement positif.`);else if(I.nb===1&&I.vb>=1e6)pro.push(`Un dirigeant a acheté pour ${M(I.vb)} ces 90 derniers jours.`);
+    if(I.ns>=3&&!I.nb)con.push(`${I.ns} dirigeants ont vendu ces 90 derniers jours (${M(I.vs)}), sans aucun achat. Les ventes ont souvent des raisons personnelles : signal plus faible que les achats.`)}
   if(calInfo(new Date()).some(([,k])=>k==='pm'))pro.push('Fin de mois (T-8 à T-4) : historiquement une période de prix plus faibles, souvent meilleure pour acheter à long terme que le tournant du mois.');
   const cost=parseFloat(ls.get('cost_'+S.sym)||'');
   const mine=cost>0?`<p style="margin:8px 0 0">Ta position : ${f2(cost)} $ → ${f2(p)} $, soit <b class="${p>=cost?'up':'dn'}">${p>=cost?'+':''}${((p-cost)/cost*100).toFixed(1)} %</b>. Pour revenir à ton prix d'achat, le titre doit monter de ${p<cost?((cost-p)/p*100).toFixed(1)+' %':'0 %'}.</p>`:'';
@@ -840,6 +844,10 @@ async function earnings(){try{const from=new Date(),to=new Date(Date.now()+90*86
 async function fundamentals(){
   try{const m=await get('/stock/metric',{symbol:S.sym,metric:'all'});S.met=m&&m.metric||{}}catch(e){S.met=S.met||{}}
   try{const r=await get('/stock/recommendation',{symbol:S.sym});S.reco=(r||[])[0]||null}catch(e){}
+  try{const from=ymd(new Date(Date.now()-90*864e5)),r=await get('/stock/insider-transactions',{symbol:S.sym,from,to:ymd(new Date())});
+    const d=(r&&r.data)||[],buys=d.filter(x=>x.transactionCode==='P'),sells=d.filter(x=>x.transactionCode==='S');
+    const val=a=>a.reduce((t,x)=>t+Math.abs(x.change||0)*(x.transactionPrice||0),0);
+    S.ins={nb:new Set(buys.map(x=>x.name)).size,vb:val(buys),ns:new Set(sells.map(x=>x.name)).size,vs:val(sells)}}catch(e){S.ins=null}
   renderPace()}
 async function news(){
   try{const to=new Date(),from=new Date(Date.now()-2*864e5);
