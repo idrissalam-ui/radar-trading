@@ -311,7 +311,7 @@ if(ls.get('tf'))$('tf').value=ls.get('tf');
 function ema(v,n){const k=2/(n+1);let o=[],e=v[0];v.forEach((x,i)=>{e=i?x*k+e*(1-k):x;o.push(e)});return o}
 function rsi(v,n=14){if(v.length<n+1)return null;let g=0,l=0;for(let i=1;i<=n;i++){const d=v[i]-v[i-1];d>0?g+=d:l-=d}g/=n;l/=n;for(let i=n+1;i<v.length;i++){const d=v[i]-v[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}return l===0?100:100-100/(1+g/l)}
 function vwap(b){let pv=0,vv=0;return b.map(x=>{pv+=(x.h+x.l+x.c)/3*x.v;vv+=x.v;return vv?pv/vv:x.c})}
-const NEED=15;
+const NEED=21;
 function atrS(b,n=14){const o=[];let a=0;b.forEach((x,i)=>{const tr=i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l;a=i<n?(a*i+tr)/(i+1):(a*(n-1)+tr)/n;o.push(a)});return o}
 function macdS(c){const m=ema(c,12).map((x,i)=>x-ema(c,26)[i]);const e26=ema(c,26),m2=ema(c,12).map((x,i)=>x-e26[i]),sg=ema(m2,9);return m2.map((x,i)=>x-sg[i])}
 const nyMin=t=>NY(t).m;
@@ -894,10 +894,22 @@ async function news(){
 }
 function status(t){$('stat').textContent=t}
 function marketOpen(){const d=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'})),m=d.getHours()*60+d.getMinutes(),w=d.getDay();return w>0&&w<6&&m>=570&&m<960}
+S.nTr=0;S.lastAny=0;S.lastErr='';
+window.addEventListener('error',e=>{S.lastErr=String(e.message||e).slice(0,120)});
+function diag(){if(S.src!=='fh')return;const ws=S.ws,st=!ws?'non connecté':ws.readyState===1?'connecté':ws.readyState===0?'connexion…':'déconnecté';
+  const ago=S.lastAny?Math.round((Date.now()-S.lastAny)/1000):null,ph=phase();
+  let t=`Temps réel : ${st} · ${S.nTr.toLocaleString('fr-CA')} transactions reçues`+(ago!=null?` · dernière il y a ${ago<60?ago+' s':Math.round(ago/60)+' min'}`:'')+` · ${S.bars.length} barre(s) de séance pour ${S.sym}`;
+  if(['reg','normal','early','lunch','late'].includes(ph)||ph==='normal'){}
+  const open=!['pre','post','closed'].includes(ph);
+  if(open&&ws&&ws.readyState===1&&(!S.lastAny||Date.now()-S.lastAny>120e3))t+=' · ⚠ aucune transaction depuis 2 min : reconnexion…';
+  if(S.lastErr)t+=` · erreur : ${S.lastErr}`;
+  $('stat').textContent=t;
+  if(open&&ws&&ws.readyState===1&&S.lastAny&&Date.now()-S.lastAny>120e3){try{ws.close()}catch(e){}}
+}
 function connectWS(){
   const ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(key()));S.ws=ws;
   ws.onopen=()=>{S.subs=new Set();subscribeAll();status(marketOpen()?'Connecté en temps réel.':'Connecté. Marché fermé : ouverture à 9 h 30 (heure de l\'Est), du lundi au vendredi.')};
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type!=='trade')return;
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='error'){S.lastErr=m.msg||'erreur Finnhub';diag();return}if(m.type!=='trade')return;S.nTr+=m.data.length;S.lastAny=Date.now();
     let mine=false,ext=false;m.data.forEach(d=>{const ss=sessionOf(d.t);if(d.s===S.sym){if(ss==='reg'){addTrade(d.p,d.v||0,d.t);mine=true}else if(ss==='pre'){addTo(S.pre,d.p,d.v||0,d.t);ext=true}else if(ss==='post'){addTo(S.post,d.p,d.v||0,d.t);ext=true}}else if(ss==='reg'&&S.subs.has(d.s))addTo(S.mb[d.s]=S.mb[d.s]||[],d.p,d.v||0,d.t)});
     if(mine){saveBars();render()}if(ext){saveExt();renderExt()}};
   ws.onclose=()=>{if(S.ws===ws){status('Connexion perdue, reconnexion…');setTimeout(()=>{if(S.ws===ws)connectWS()},5000)}};
@@ -929,7 +941,7 @@ function start(){
   ls.set('sym',S.sym);ls.set('src',S.src);renderNews();renderWatch();
   if(S.src==='demo'){demo();render();return}
   if(!key()){S.bars=[];render();status('Ajoute ta clé Finnhub gratuite dans Réglages (plus bas) ou essaie le mode Démo.');return}
-  loadBars();loadMB();loadExt();render();connectWS();S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
+  loadBars();loadMB();loadExt();render();connectWS();S.timers.push(setInterval(()=>{diag();render()},10e3));S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
   peerQuotes();setTimeout(()=>scan(),12000);S.timers.push(setInterval(()=>scan(),60e3));setTimeout(peerNews,3000);setTimeout(earnings,6000);setTimeout(fundamentals,9000);
   S.timers.push(setInterval(quote,20e3),setInterval(news,120e3),setInterval(peerQuotes,60e3),setInterval(peerNews,300e3),setInterval(earnings,3600e3),setInterval(fundamentals,3600e3));
 }
