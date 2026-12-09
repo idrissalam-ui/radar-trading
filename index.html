@@ -103,6 +103,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </header>
 <div class="alert" id="alert" role="alert"></div>
 
+<style>
+.rk{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rk li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;cursor:pointer}
+.rk li.top{border:2px solid var(--up)}
+.rk .s{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:18px}
+.rk .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
+</style>
+<section class="band" style="padding-bottom:0"><div class="wrap">
+  <h2>Le meilleur titre maintenant</h2>
+  <p class="meta" style="margin:-4px 0 8px">Le même plan de trade, appliqué en direct à tes titres, aux FNB inversés et aux titres qui bougent le plus. Touche un titre pour l'ouvrir. <span id="rkinfo"></span></p>
+  <ul class="rk" id="rank"><li><span class="d">Chargement…</span></li></ul>
+</div></section>
+
 <section class="band"><div class="wrap hero">
   <div class="verdict">
     <div class="meta" id="name">—</div>
@@ -502,7 +515,7 @@ async function scan(force){
   try{const to=new Date(Date.now()+3*864e5),r=await get('/calendar/earnings',{from:ymd(new Date()),to:ymd(to)});S.earnSoon=new Set((r&&r.earningsCalendar||[]).map(e=>e.symbol))}catch(e){}
   const list=[...new Set([...getWatch(),...UNIVERSE])];
   for(const sym of list){try{const q=await get('/quote',{symbol:sym});if(q&&q.c)S.wq[sym]=q}catch(e){if(/Trop de requêtes/.test(e.message))break}await new Promise(r=>setTimeout(r,350))}
-  S.scanAt=Date.now();S.scanBusy=false;renderWatch();
+  S.scanAt=Date.now();S.scanBusy=false;renderWatch();subscribeAll();renderRank();
 }
 function demoScan(){[...new Set([...getWatch(),...UNIVERSE])].forEach(sym=>{const pc=50+Math.random()*500,dp=(Math.random()-.5)*7,c=pc*(1+dp/100),r=pc*(.01+Math.random()*.06),l=Math.min(c,pc)-r*Math.random(),h=Math.max(c,pc)+r*Math.random();S.wq[sym]={c,dp,pc,h,l}});S.earnSoon=new Set(['AVGO']);S.scanAt=Date.now();renderWatch()}
 function row(sym,mine){
@@ -694,6 +707,41 @@ const dayKey=()=>`bars_${S.sym}_${S.tf}_${new Date().toLocaleDateString('fr-CA')
 function saveBars(){ls.set(dayKey(),JSON.stringify(S.bars))}
 function loadBars(){try{S.bars=JSON.parse(ls.get(dayKey())||'[]')}catch(e){S.bars=[]}}
 
+/* ---------- classement multi-titres ---------- */
+S.mb={};S.subs=new Set();
+function addTo(arr,p,v,t){const span=S.tf*60e3,st=Math.floor(t/span)*span,L=arr[arr.length-1];
+  if(L&&L.t===st){L.c=p;L.h=Math.max(L.h,p);L.l=Math.min(L.l,p);L.v+=v}else if(!L||st>L.t){arr.push({t:st,o:p,h:p,l:p,c:p,v});if(arr.length>390)arr.shift()}}
+function rankList(){const w=getWatch(),mv=UNIVERSE.filter(x=>S.wq[x]&&!INV[x]&&!['SPY','QQQ','IWM'].includes(x)).sort((a,b)=>Math.abs(S.wq[b].dp)-Math.abs(S.wq[a].dp)).slice(0,8);
+  return [...new Set([...w,...Object.keys(INV),...mv])].filter(x=>x!==S.sym).slice(0,24)}
+const mbKey=()=>`mb_${S.tf}_${new Date().toLocaleDateString('fr-CA')}`;
+function saveMB(){ls.set(mbKey(),JSON.stringify(S.mb))}
+function loadMB(){try{S.mb=JSON.parse(ls.get(mbKey())||'{}')}catch(e){S.mb={}}}
+function subscribeAll(){if(!S.ws||S.ws.readyState!==1)return;[S.sym,...rankList()].forEach(x=>{if(!S.subs.has(x)){S.ws.send(JSON.stringify({type:'subscribe',symbol:x}));S.subs.add(x)}})}
+function evalSym(sym){
+  const bars=sym===S.sym?S.bars:(S.mb[sym]||[]),q=S.wq[sym]||(sym===S.sym&&S.day?{dp:S.day.dp,c:S.day.c}:null),er=S.earnSoon.has(sym)||(sym===S.sym&&(()=>{const ne=nextEarn(sym);return ne&&Math.ceil((new Date(ne.date+'T12:00:00')-Date.now())/864e5)<=3})());
+  const rs=q&&q.dp!=null?q.dp-(S.spy??0):null;
+  if(bars.length<21)return {sym,sc:-50+bars.length,v:`Collecte des données : ${bars.length}/21 barres`,cls:'wt',q,rs,er};
+  const Z=zones(bars),L=bars.length-1,last=Z.sigs[Z.sigs.length-1],fresh=last&&L-last.i<=2&&last.res==='en cours';
+  let sc=0,v,cls,det='';
+  if(Z.reg==='up')sc+=25;else if(Z.reg==='range')sc+=5;else sc-=30;
+  if(rs!=null)sc+=rs>=1?10:rs<=-1?-10:0;
+  if(fresh&&last.t==='buy'){sc+=60;v='Signal d\'achat maintenant';cls='up';det=`${last.name} · entrée ${f2(last.p)} · stop ${f2(last.stop)} · objectif ${f2(last.tgt)}`}
+  else if(Z.reg==='up'){v='Tendance haussière : attendre un repli';cls='wt';det=`Repli visé vers ${f2(Math.max(Z.vwL,Z.E21[L]))} $ (VWAP)`}
+  else if(Z.reg==='range'){v='Sans tendance : attendre le bas de la zone';cls='wt'}
+  else{v='En baisse : éviter d\'acheter';cls='dn'}
+  if(er){sc-=100;v='Résultats dans 3 jours : à éviter';cls='dn'}
+  if(phase()==='late'&&cls==='up'){v='Signal, mais trop tard pour entrer';cls='wt';sc-=40}
+  return {sym,sc,v,cls,det,q,rs,er,reg:Z.reg};
+}
+function renderRank(){
+  const list=[S.sym,...rankList()].map(evalSym).sort((a,b)=>b.sc-a.sc);
+  const ready=list.filter(x=>x.reg).length;
+  $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(phase()==='closed'?' Marché fermé : classement de la dernière séance.':'');
+  $('rank').innerHTML=list.slice(0,8).map((x,i)=>`<li data-go="${esc(x.sym)}" class="${i===0&&x.cls==='up'?'top':''}"><span><span class="s">${esc(x.sym)}</span>${INV[x.sym]?` <span class="meta">FNB inversé ×${INV[x.sym].lev}</span>`:''}${x.sym===S.sym?' <span class="meta">(affiché)</span>':''}</span>
+    <span class="num ${x.q&&x.q.dp>=0?'up':'dn'}">${x.q&&x.q.dp!=null?(x.q.dp>=0?'+':'')+x.q.dp.toFixed(2)+' %':''}</span>
+    <span class="d"><b class="${x.cls}">${esc(x.v)}</b>${x.det?' · '+esc(x.det):''}${x.rs!=null?` · vs marché ${x.rs>=0?'+':''}${x.rs.toFixed(1)} pt`:''}</span></li>`).join('')||'<li><span class="d">Aucun titre à analyser.</span></li>';
+}
+
 /* ---------- Finnhub ---------- */
 const key=()=>ls.get('fhkey')||'';
 async function get(path,params){
@@ -736,9 +784,10 @@ function status(t){$('stat').textContent=t}
 function marketOpen(){const d=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'})),m=d.getHours()*60+d.getMinutes(),w=d.getDay();return w>0&&w<6&&m>=570&&m<960}
 function connectWS(){
   const ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(key()));S.ws=ws;
-  ws.onopen=()=>{ws.send(JSON.stringify({type:'subscribe',symbol:S.sym}));status(marketOpen()?'Connecté en temps réel.':'Connecté. Marché fermé : ouverture à 9 h 30 (heure de l\'Est), du lundi au vendredi.')};
+  ws.onopen=()=>{S.subs=new Set();subscribeAll();status(marketOpen()?'Connecté en temps réel.':'Connecté. Marché fermé : ouverture à 9 h 30 (heure de l\'Est), du lundi au vendredi.')};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type!=='trade')return;
-    m.data.filter(d=>d.s===S.sym).forEach(d=>addTrade(d.p,d.v||0,d.t));saveBars();render()};
+    let mine=false;m.data.forEach(d=>{if(d.s===S.sym){addTrade(d.p,d.v||0,d.t);mine=true}else if(S.subs.has(d.s))addTo(S.mb[d.s]=S.mb[d.s]||[],d.p,d.v||0,d.t)});
+    if(mine){saveBars();render()}};
   ws.onclose=()=>{if(S.ws===ws){status('Connexion perdue, reconnexion…');setTimeout(()=>{if(S.ws===ws)connectWS()},5000)}};
 }
 
@@ -751,6 +800,8 @@ function demo(){
   for(let i=0;i<320;i++)step();
   S.timers.push(setInterval(()=>{step();if(Math.random()<.02){const [h,s]=HEAD[Math.floor(Math.random()*HEAD.length)];S.news.push({title:h.replace('{s}',S.sym)+' (simulation)',src:'Simulation',at:Date.now(),s,big:BIG.test(h)});drift=s*.003;renderNews()}render()},1500));
   demoScan();
+  S.mb={};rankList().forEach(x=>{let p=S.wq[x]?S.wq[x].c:100,dr=(Math.random()-.5)*.003,b=[];for(let i=0;i<60;i++){const o=p;p*=1+dr+(Math.random()-.5)*.004;b.push({t:Date.now()-(60-i)*S.tf*60e3,o,h:Math.max(o,p)*1.001,l:Math.min(o,p)*.999,c:p,v:2e4+Math.random()*3e4})}S.mb[x]=b});
+  setTimeout(renderRank,500);S.timers.push(setInterval(renderRank,5000));
   S.peers.forEach(p=>S.pq[p]={c:100+Math.random()*300,dp:(Math.random()-.6)*4});
   const d=new Date(Date.now()+10*864e5).toLocaleDateString('fr-CA');S.earn=[{symbol:S.sym,date:d,hour:'amc',epsEstimate:3.5}];renderSector();renderEarn();
   const c0=S.bars[S.bars.length-1].c;S.met={'52WeekHigh':c0*1.8,'52WeekLow':c0*.35,'13WeekPriceReturnDaily':-22};S.spy=-0.6;S.reco={strongBuy:12,buy:18,hold:9,sell:1,strongSell:0};S.day={h:c0*1.015,l:c0*.985,pc:c0*.995,o:c0*.997};
@@ -766,7 +817,7 @@ function start(){
   ls.set('sym',S.sym);ls.set('src',S.src);renderNews();renderWatch();
   if(S.src==='demo'){demo();render();return}
   if(!key()){S.bars=[];render();status('Ajoute ta clé Finnhub gratuite dans Réglages (plus bas) ou essaie le mode Démo.');return}
-  loadBars();render();connectWS();quote();news();
+  loadBars();loadMB();render();connectWS();S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
   peerQuotes();setTimeout(()=>scan(),12000);S.timers.push(setInterval(()=>scan(),60e3));setTimeout(peerNews,3000);setTimeout(earnings,6000);setTimeout(fundamentals,9000);
   S.timers.push(setInterval(quote,20e3),setInterval(news,120e3),setInterval(peerQuotes,60e3),setInterval(peerNews,300e3),setInterval(earnings,3600e3),setInterval(fundamentals,3600e3));
 }
