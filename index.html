@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100741">
+<meta name="appv" content="202612100744">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -354,7 +354,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[d
     if(sellQ)openDlg(`Vente de ${sellQ} action(s) de ${p.sym} : prix réel`,lastPx(p.sym),sellQ,undefined,(px)=>done(px));else done(null)}
   else if(b.dataset.edit!=null){const P=getPos(),p=P[+b.dataset.edit];if(!p)return;openDlg(`Modifier ${p.sym}`,p.p,p.q,p.stop||null,(px,q,st)=>{p.p=px;p.q=q;p.stop=st;setPos(P);toast(`✓ ${p.sym} modifié.`)})}
   else if(b.dataset.halfsold!=null){const P=getPos(),i=+b.dataset.halfsold,p=P[i];if(!p)return;openDlg(`Vente partielle de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),Math.floor((p.q||0)/2),undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q,at:Date.now(),kind:p.kind});p.q=Math.max(0,(p.q||0)-q);p.half=true;p.stop=p.p;p.tgt=null;if(p.q<=0)P.splice(i,1);setPos(P);toast(`✓ ${q} action(s) de ${p.sym} vendue(s) à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %). Stop remonté à ${f2(p.p)}.`)})}
-  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;openDlg(`Vente de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),p.q,undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q:q||p.q,at:Date.now(),kind:p.kind});if(q&&q<p.q){p.q-=q}else P.splice(i,1);setPos(P);toast(`✓ Vente de ${p.sym} enregistrée à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %).`)})}},true);
+  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;openDlg(`Vente de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),p.q,undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q:q||p.q,at:Date.now(),kind:p.kind});if(q&&q<p.q){p.q-=q;setPos(P)}else setPos(P.filter(x=>x.sym!==p.sym));toast(`✓ Vente de ${p.sym} enregistrée à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %).`)})}},true);
 $('dlgx').onclick=()=>{$('dlg').style.display='none'};
 $('dlgf').onsubmit=e=>{e.preventDefault();const px=num($('dlgpx').value),q=parseInt($('dlgq').value)||0,st=num($('dlgstop').value);if(!(px>0))return;$('dlg').style.display='none';dlgOk&&dlgOk(px,q,st>0?st:null)};
 $('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,''),p=parseFloat($('ppx').value.replace(',','.'));if(!sym||!(p>0))return;
