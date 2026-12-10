@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100740">
+<meta name="appv" content="202612100741">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -857,6 +857,21 @@ const extKey=()=>`ext_${S.sym}_${new Date().toLocaleDateString('fr-CA')}`;
 function saveExt(){ls.set(extKey(),JSON.stringify({pre:S.pre,post:S.post}))}
 function loadExt(){try{const o=JSON.parse(ls.get(extKey())||'{}');S.pre=o.pre||[];S.post=o.post||[]}catch(e){S.pre=[];S.post=[]}}
 function extStats(b){if(!b.length)return null;return {h:Math.max(...b.map(x=>x.h)),l:Math.min(...b.map(x=>x.l)),c:b[b.length-1].c,v:b.reduce((a,x)=>a+x.v,0),t:b[b.length-1].t}}
+function dayOutlook(after){
+  const since=Date.now()-(after?8:18)*3600e3,mine=S.news.filter(n=>!n.mkt&&!n.who&&n.at>since),mkt=S.news.filter(n=>n.mkt&&n.at>since),peer=S.news.filter(n=>n.who&&n.big&&n.at>since);
+  const w=n=>n.big?2:1,avg=a=>a.length?a.reduce((t,n)=>t+n.s*w(n),0)/a.reduce((t,n)=>t+w(n),0):0;
+  const ext=extStats(after?S.post:S.pre),ref=after?(S.bars.length?S.bars[S.bars.length-1].c:S.day?.c):S.prevClose,mv=ext&&ref?(ext.c-ref)/ref*100:null;
+  let sc=0,why=[];
+  if(mv!=null&&Math.abs(mv)>=.5){sc+=Math.max(-3,Math.min(3,mv));why.push(`${after?'après-bourse':'pré-marché'} ${mv>=0?'+':''}${mv.toFixed(1)} %`)}
+  const a1=avg(mine);if(mine.length){sc+=a1*4;why.push(`${mine.length} nouvelle(s) sur ${S.sym}, ton ${a1>.15?'positif':a1<-.15?'négatif':'neutre'}`)}
+  const a2=avg(mkt);if(mkt.length){sc+=a2*2;why.push(`nouvelles du marché au ton ${a2>.15?'positif':a2<-.15?'négatif':'neutre'}`)}
+  const a3=avg(peer);if(peer.length){sc+=a3*2;why.push(`grosse(s) nouvelle(s) dans le secteur (${[...new Set(peer.map(n=>n.who))].join(', ')})`)}
+  const ev=todayEvents().filter(e=>e.scope==='m');if(!after&&ev.length)why.push('événement prévu aujourd\'hui ('+ev[0].label.split(' (')[0].toLowerCase()+') : direction moins prévisible');
+  const conf=(mine.some(n=>n.big)||Math.abs(mv||0)>=2)&&!(!after&&ev.length)?'moyenne':'faible';
+  const dir=sc>=1?['haussière','up']:sc<=-1?['baissière','dn']:['incertaine','wt'];
+  const gapNote=mv!=null&&Math.abs(mv)>=3?` Un gros écart se referme souvent en partie dans la première heure : attendre la confirmation après 10 h.`:'';
+  return `<p style="margin:8px 0 0"><b>${after?'Tendance possible demain':'Tendance possible aujourd\'hui'} : <span class="${dir[1]}">${dir[0]}</span></b> <span class="meta">(hypothèse, confiance ${conf})</span><br><span class="meta">${why.length?esc(why.join(' · ')):'Pas assez d\'information pour l\'instant.'}${gapNote}</span></p>`;
+}
 function renderExt(){
   if(S.src==='demo'){$('ext').style.display='none';return}
   const el=$('ext'),ph=phase(),pre=extStats(S.pre),post=extStats(S.post),pc=S.prevClose,today=new Date().toLocaleDateString('fr-CA');
@@ -872,6 +887,7 @@ function renderExt(){
     }else h+='<p class="meta" style="margin:6px 0 0">Aucune transaction reçue avant l\'ouverture pour l\'instant. Le pré-marché commence à 4 h ; s\'il reste vide, ta source gratuite ne fournit peut-être pas ces transactions pour ce titre.</p>';
     h+=`<p style="margin:6px 0 0">${night.length?`${night.length} nouvelle(s) depuis la fermeture d'hier${bigN.length?` dont <b class="dn">${bigN.length} importante(s)</b> : prudence à l'ouverture`:''}.`:'Aucune nouvelle sur le titre depuis la fermeture d\'hier.'}</p>`;
     const ct=S.news.filter(n=>n.cat&&!n.mkt&&!n.who&&Date.now()-n.at<5*864e5);if(ct.length)h+=`<p style="margin:6px 0 0"><b class="wt">Événement annoncé pour ${esc(S.sym)}</b> : ${esc(ct[0].title)}</p>`;
+    h+=dayOutlook(false);
     h+='<p class="meta" style="margin:6px 0 0">Le plan de trade démarre à 9 h 30 ; premier verdict vers 9 h 50 (il faut 21 barres d\'une minute).</p>';
     el.innerHTML=h;el.style.display='';return;
   }
@@ -883,7 +899,7 @@ function renderExt(){
     const ne=nextEarn(S.sym);if(ne&&ne.date===today&&ne.hour==='amc')h+='<p style="margin:6px 0 0"><b class="dn">Résultats publiés ce soir</b> : l\'ouverture de demain peut être très différente du prix de fermeture.</p>';
     if(post&&lc&&Math.abs((post.c-lc)/lc*100)>=3)h+='<p style="margin:6px 0 0"><b class="wt">Mouvement de plus de 3 % après la fermeture</b> : probable gros écart demain matin.</p>';
     const aft=S.news.filter(n=>!n.mkt&&!n.who&&session(n.at)==='Après fermeture'&&n.at>Date.now()-12*3600e3);
-    h+=`<p style="margin:6px 0 0">${aft.length?`${aft.length} nouvelle(s) depuis 16 h${aft.some(n=>n.big)?' dont au moins une importante':''}.`:'Aucune nouvelle sur le titre depuis 16 h.'}</p><p class="meta" style="margin:6px 0 0">Rappel : en day trading, on ne garde rien après 16 h.</p>`;
+    h+=`<p style="margin:6px 0 0">${aft.length?`${aft.length} nouvelle(s) depuis 16 h${aft.some(n=>n.big)?' dont au moins une importante':''}.`:'Aucune nouvelle sur le titre depuis 16 h.'}</p><p class="meta" style="margin:6px 0 0">Rappel : en day trading, on ne garde rien après 16 h.</p>`+dayOutlook(true);
     el.innerHTML=h;el.style.display='';return;
   }
   if(pre){el.innerHTML=`<div class="meta">Pré-marché d'aujourd'hui : haut ${f2(pre.h)} · bas ${f2(pre.l)} (lignes bleues sur le graphique). Ces niveaux servent souvent de support ou de résistance.</div>`;el.style.display=''}else el.style.display='none';
