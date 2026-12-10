@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100806">
+<meta name="appv" content="202612100810">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -271,6 +271,8 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
       <label for="fee">Frais de courtage par ordre ($) et conversion de devise</label>
       <div class="row"><input id="fee" inputmode="decimal" placeholder="ex. 4.95"><select id="fx" style="width:auto"><option value="0">compte en USD (0 %)</option><option value="1.5">conversion 1,5 %</option><option value="2">conversion 2 %</option><option value="2.5">conversion 2,5 %</option></select></div>
       <p class="meta" style="margin-top:6px">Le bilan cumulé déduit ces frais (achat + vente) pour montrer ton vrai résultat.</p>
+      <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="autobest" style="width:22px;height:22px;min-height:0"> Afficher automatiquement le meilleur titre</label>
+      <p class="meta" style="margin-top:4px">À l'ouverture de l'appli, et dès qu'un nouveau titre passe en « Acheter maintenant ».</p>
       <label for="sens">Sensibilité des signaux bas / haut</label>
       <select id="sens"><option value="prudent">Prudent (moins de signaux, plus sûrs)</option><option value="normal">Normal</option><option value="agressif">Agressif (plus de signaux)</option></select>
       <label for="rr">Objectif de gain</label>
@@ -372,6 +374,11 @@ $('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpp
 const setTab=t=>{document.body.dataset.tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));ls.set('tab',t);window.scrollTo(0,0);try{render()}catch(e){}};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setTab(b.dataset.t)};
 document.body.dataset.tab='dec';
+$('autobest').checked=ls.get('autobest')!=='0';$('autobest').onchange=()=>ls.set('autobest',$('autobest').checked?'1':'0');
+S.autoAt=0;S.autoFirst=true;
+function autoBest(list){if(ls.get('autobest')==='0'||typing())return;const ready=list.filter(x=>x.reg);if(ready.length<5)return;
+  const buy=list.find(x=>buyNow(x)),best=buy||(S.autoFirst?ready[0]:null);S.autoFirst=false;
+  if(best&&best.sym!==S.sym&&Date.now()-S.autoAt>5*60e3){S.autoAt=Date.now();toast(`Affichage du meilleur titre : ${best.sym}`);go(best.sym)}}
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
@@ -1070,6 +1077,7 @@ function renderRank(){if(typing())return;
   const list=[...new Set([S.sym,...getPos().map(p=>p.sym),...rankList()])].map(evalSym).sort((a,b)=>(sellSet.has(b.sym)-sellSet.has(a.sym))||(halfSet.has(b.sym)-halfSet.has(a.sym))||b.sc-a.sc);
   try{renderPos()}catch(e){}
   try{renderAction(list)}catch(e){}
+  try{autoBest(list)}catch(e){}
   S.buySet=new Set(list.filter(x=>buyNow(x)&&!buyHalf(x)).map(x=>x.sym));S.buyLSet=new Set(list.filter(buyHalf).map(x=>x.sym));document.querySelectorAll('#presets button').forEach(b=>{b.classList.toggle('buy',S.buySet.has(b.dataset.s));b.classList.toggle('buyl',S.buyLSet.has(b.dataset.s));b.classList.toggle('sell',sellSet.has(b.dataset.s));b.classList.toggle('half',halfSet.has(b.dataset.s))});
   const ready=list.filter(x=>x.reg).length;
   $('rkinfo').textContent=`${ready} titre(s) analysé(s) sur ${list.length}.`+(['pre','post','closed'].includes(phase())?' Hors séance : classement de la dernière séance régulière.':'');
