@@ -13,7 +13,7 @@ const engine = [
   grab(/function atrS.*?\n/),
   grab(/function macdS.*?\n/),
   grab(/const SENS=.*?\n/),
-  grab(/const P=.*?\n/),
+  grab(/const P=\(\)=>.*?\n/),
   grab(/function rsiSeries[\s\S]*?return \{vw,sd,sigs,now,reg[^\n]*\n\}\n/),
 ].join('\n');
 const zones = new Function('ls', engine + '\nreturn zones;')(ls);
