@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612091735">
+<meta name="appv" content="202612100735">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -151,7 +151,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <ul class="news" id="pos"></ul>
   <p id="trstats" style="margin:6px 0 0"></p>
   <form class="addrow" id="posf"><input id="psym" placeholder="Symbole" aria-label="Symbole" style="max-width:110px"><input id="ppx" inputmode="decimal" placeholder="Prix d'achat" aria-label="Prix d'achat"><input id="pq" inputmode="numeric" placeholder="Qté" aria-label="Quantité" style="max-width:80px"><select id="pkind" aria-label="Type" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"><option value="day">Day trading</option><option value="long">Placement</option></select><button type="submit">Ajouter</button></form>
-  <p class="meta" style="margin:6px 0 0">L'appli surveille tes positions : « Vendre tout » en rouge (stop touché, fin de séance, grosse nouvelle négative, signal de vente) ou « Vendre la moitié » en orange (objectif atteint pendant une forte tendance, excès en haut de tendance). Après « Moitié vendue », le stop passe à ton prix d'achat : le reste ne peut plus perdre. Les positions restent seulement sur ce téléphone.</p>
+  <p class="meta" style="margin:6px 0 0">À 15 h 30, si la tendance est forte et que rien de risqué n'est prévu le lendemain, l'appli peut proposer en orange de garder une petite partie pour la nuit, calculée sur le risque d'écart à l'ouverture (aucun stop ne fonctionne la nuit). L'appli surveille tes positions : « Vendre tout » en rouge (stop touché, fin de séance, grosse nouvelle négative, signal de vente) ou « Vendre la moitié » en orange (objectif atteint pendant une forte tendance, excès en haut de tendance). Après « Moitié vendue », le stop passe à ton prix d'achat : le reste ne peut plus perdre. Les positions restent seulement sur ce téléphone.</p>
 </div></section>
 
 <section class="band" style="padding-bottom:0"><div class="wrap">
@@ -316,6 +316,7 @@ const WHALE=/(buffett|berkshire|ackman|icahn|activist investor|takes stake|stake
 const NAMES={MU:'micron',NVDA:'nvidia',AMD:'amd|advanced micro',TSLA:'tesla',AAPL:'apple|iphone',META:'meta platforms|facebook|\\bmeta\\b',AMZN:'amazon',MSFT:'microsoft',GOOGL:'google|alphabet',AVGO:'broadcom',TSM:'tsmc|taiwan semiconductor',INTC:'intel',SNDK:'sandisk',QCOM:'qualcomm',NFLX:'netflix',PLTR:'palantir',ORCL:'oracle',CRM:'salesforce',SMCI:'supermicro|super micro',ARM:'\\barm holdings|\\barm\\b',MRVL:'marvell',WDC:'western digital',JPM:'jpmorgan',GS:'goldman',BAC:'bank of america',XOM:'exxon',CVX:'chevron',LLY:'eli lilly|lilly',UNH:'unitedhealth',BA:'boeing',CAT:'caterpillar',WMT:'walmart',COST:'costco',LMT:'lockheed',RTX:'rtx|raytheon',DAL:'delta air',UAL:'united airlines'};
 const NOISE=/(earnings call|transcript|conference call|webcast|webinar|to present at|to participate in|investor conference|annual meeting|dividend declared|declares quarterly dividend)/i;
 const aboutIt=(sym,h)=>{if(!sym)return true;if(INV[sym]||/^(SPY|QQQ|SMH|SOXX|DIA|IWM|XL[A-Z]+)$/.test(sym))return false;const re=new RegExp('\\b'+sym+'\\b'+(NAMES[sym]?'|'+NAMES[sym]:''),'i');return re.test(h)};
+const FUT=/(lockup|lock-up|restriction|restrictions?).{0,30}(end|expire|lift)|(set to|will|expected to|plans to|poised to).{0,25}(begin|start|launch|report|announce|unveil|resume)|investor day|analyst day|capital markets day|fda (decision|approval|panel)|pdufa|court ruling|ruling (on|due)|deadline|vote on|buyback (begins|starts|program)|can (begin|start|resume) (buying|repurchas)|stock split (takes effect|effective)|index inclusion|added to the s&p/i;
 const isBig=t=>BIG.test(t)||POL.test(t)||WHALE.test(t);
 const MACRO=/(federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll|tariff|recession|treasury yields)/i;
 const POS=/\b(beat|beats|tops|surge|surges|soar|soars|jump|jumps|rall(y|ies)|upgrade[sd]?|raises?|record|strong|approv(al|es|ed)|wins?|partnership|buyback|outperform|bullish|boost|gains?|higher|rebound)\b/gi;
@@ -346,8 +347,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   if(wl&&wl.released)wakeOn();
   if(S.src==='fh'&&key()){if(!S.ws||S.ws.readyState>1)connectWS();quote();news();backfillAll()}});
 $('rkmore').onclick=()=>{S.rkAll=!S.rkAll;renderRank()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[data-sold],[data-halfsold],[data-edit]');if(!b)return;e.stopPropagation();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[data-sold],[data-halfsold],[data-edit],[data-night]');if(!b)return;e.stopPropagation();
   if(b.dataset.bought){const o=JSON.parse(b.dataset.bought);openDlg(`Achat de ${o.sym} : prix et quantité réels`,o.p,o.q,o.stop,(px,q,st)=>{const d=px-o.p;setPos([...getPos(),{...o,p:px,q,stop:st||+(o.stop+d).toFixed(2),tgt:+(o.tgt+d).toFixed(2),kind:'day',at:Date.now()}]);subscribeAll();toast(`✓ Achat de ${o.sym} enregistré : ${q} action(s) à ${f2(px)}.`);$('pos').scrollIntoView({behavior:'smooth',block:'center'})})}
+  else if(b.dataset.night!=null){const P=getPos(),i=+b.dataset.night,p=P[i],keep=+b.dataset.n;if(!p)return;const sellQ=Math.max(0,(p.q||0)-keep);
+    const done=(px)=>{if(sellQ&&px)addTr({sym:p.sym,buy:p.p,sell:px,q:sellQ,at:Date.now(),kind:p.kind});p.q=keep;p.nightDone=true;p.overnight=true;p.stop=Math.max(p.stop||0,+(lastPx(p.sym)*0.97).toFixed(2));p.tgt=null;setPos(P);toast(`✓ ${keep} action(s) de ${p.sym} gardée(s) pour la nuit. Ce soir : ordre limite de vente à la hausse possible. Demain à 9 h 30 : place ton stop.`)};
+    if(sellQ)openDlg(`Vente de ${sellQ} action(s) de ${p.sym} : prix réel`,lastPx(p.sym),sellQ,undefined,(px)=>done(px));else done(null)}
   else if(b.dataset.edit!=null){const P=getPos(),p=P[+b.dataset.edit];if(!p)return;openDlg(`Modifier ${p.sym}`,p.p,p.q,p.stop||null,(px,q,st)=>{p.p=px;p.q=q;p.stop=st;setPos(P);toast(`✓ ${p.sym} modifié.`)})}
   else if(b.dataset.halfsold!=null){const P=getPos(),i=+b.dataset.halfsold,p=P[i];if(!p)return;openDlg(`Vente partielle de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),Math.floor((p.q||0)/2),undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q,at:Date.now(),kind:p.kind});p.q=Math.max(0,(p.q||0)-q);p.half=true;p.stop=p.p;p.tgt=null;if(p.q<=0)P.splice(i,1);setPos(P);toast(`✓ ${q} action(s) de ${p.sym} vendue(s) à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %). Stop remonté à ${f2(p.p)}.`)})}
   else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;openDlg(`Vente de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),p.q,undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q:q||p.q,at:Date.now(),kind:p.kind});if(q&&q<p.q){p.q-=q}else P.splice(i,1);setPos(P);toast(`✓ Vente de ${p.sym} enregistrée à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %).`)})}},true);
@@ -678,9 +682,10 @@ function upcoming(n=25){const o=[];const d=new Date();d.setHours(12,0,0,0);for(l
   const ne=nextEarn(S.sym);if(ne&&ne.date===dstr(x))o.push([x,`Résultats de ${S.sym}`,'dn']);
  }return o}
 function renderCal(){
-  const today=calInfo(new Date()),up=upcoming();
+  const today=calInfo(new Date()),up=upcoming(),cats=S.news.filter(n=>n.cat&&!n.mkt&&Date.now()-n.at<5*864e5).sort((a,b)=>b.at-a.at).slice(0,5);
   $('cal').innerHTML=`${today.length?`<p style="margin:0 0 6px"><b>Aujourd'hui :</b></p><ul style="margin:0 0 8px">${today.map(([t])=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p style="margin:0 0 8px">Aujourd\'hui : aucun effet de calendrier particulier.</p>'}
     <ul class="news">${up.map(([d,t,c])=>`<li><span class="tag ${c}">${d.toLocaleDateString('fr-CA',{weekday:'short',day:'numeric',month:'short'})}</span><div>${esc(t)}</div></li>`).join('')}</ul>
+    ${cats.length?`<p style="margin:10px 0 4px"><b>Événements annoncés dans les nouvelles</b> (à vérifier : un achat avant l'événement est un pari, pas un day trade) :</p><ul style="margin:0">${cats.map(n=>`<li>${/^https:\/\//.test(n.url||'')?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)} <span class="meta">(${esc(n.who||S.sym)}, ${new Date(n.at).toLocaleDateString('fr-CA',{day:'numeric',month:'short'})})</span></li>`).join('')}</ul>`:''}
     <p class="meta" style="margin:8px 0 0">Ces tendances sont des moyennes historiques, pas des règles : elles servent à ajuster la prudence, pas à décider seules.</p>`;
 }
 
@@ -866,6 +871,7 @@ function renderExt(){
       h+=`<p style="margin:8px 0 0"><b>Plan pour l'ouverture :</b> ${plan}</p>`;
     }else h+='<p class="meta" style="margin:6px 0 0">Aucune transaction reçue avant l\'ouverture pour l\'instant. Le pré-marché commence à 4 h ; s\'il reste vide, ta source gratuite ne fournit peut-être pas ces transactions pour ce titre.</p>';
     h+=`<p style="margin:6px 0 0">${night.length?`${night.length} nouvelle(s) depuis la fermeture d'hier${bigN.length?` dont <b class="dn">${bigN.length} importante(s)</b> : prudence à l'ouverture`:''}.`:'Aucune nouvelle sur le titre depuis la fermeture d\'hier.'}</p>`;
+    const ct=S.news.filter(n=>n.cat&&!n.mkt&&!n.who&&Date.now()-n.at<5*864e5);if(ct.length)h+=`<p style="margin:6px 0 0"><b class="wt">Événement annoncé pour ${esc(S.sym)}</b> : ${esc(ct[0].title)}</p>`;
     h+='<p class="meta" style="margin:6px 0 0">Le plan de trade démarre à 9 h 30 ; premier verdict vers 9 h 50 (il faut 21 barres d\'une minute).</p>';
     el.innerHTML=h;el.style.display='';return;
   }
@@ -952,7 +958,7 @@ function renderAction(list){
   const el=$('act'),mb=marketBlock(),cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1');
   const held=new Set(getPos().map(p=>p.sym)),top=list.find(x=>x.cls==='up'&&x.sig&&!held.has(x.sym)),watch=list.find(x=>x.reg==='up'&&!x.er)||list.find(x=>x.reg);
   let cls,h;const sells=getPos().map((p,i)=>[p,sellCheck(p),i]).filter(x=>x[1]);
-  if(sells.length){sells.sort((a,b)=>(a[1][2]==='full'?0:1)-(b[1][2]==='full'?0:1));const [p,sc,pi]=sells[0],hf=sc[2]==='half';cls=hf?'or':'dn';h=`<div class="at">${hf?'Vendre la moitié de '+esc(p.sym):'Vendre tout '+esc(p.sym)} maintenant</div><div><b>${esc(sc[0])}</b> : ${esc(sc[1])}</div><div class="meta" style="color:var(--ink)">${p.q||'?'} action(s) achetée(s) à ${f2(p.p)}.</div>${hf?`<button type="button" class="actb" data-halfsold="${pi}">Moitié vendue</button> `:''}<button type="button" class="actb" data-sold="${pi}">${hf?'J\'ai tout vendu':'C\'est vendu'}</button>${sells.length>1?`<div class="meta">+ ${sells.length-1} autre(s) position(s) à vendre, voir « Mes positions ».</div>`:''}`}
+  if(sells.length){sells.sort((a,b)=>(a[1][2]==='full'?0:1)-(b[1][2]==='full'?0:1));const [p,sc,pi]=sells[0],hf=sc[2]==='half',nt=sc[2]==='night';cls=hf||nt?'or':'dn';h=`<div class="at">${nt?'Fin de séance : garder une partie de '+esc(p.sym)+' ?':hf?'Vendre la moitié de '+esc(p.sym)+' maintenant':'Vendre tout '+esc(p.sym)+' maintenant'}</div><div><b>${esc(sc[0])}</b> : ${esc(sc[1])}</div><div class="meta" style="color:var(--ink)">${p.q||'?'} action(s) achetée(s) à ${f2(p.p)}.</div>${hf?`<button type="button" class="actb" data-halfsold="${pi}">Moitié vendue</button> `:''}${nt?`<button type="button" class="actb" data-night="${pi}" data-n="${sc[3].n}">Garder ${sc[3].n}, vendre le reste</button> `:''}<button type="button" class="actb" data-sold="${pi}">${hf?'J\'ai tout vendu':'C\'est vendu'}</button>${sells.length>1?`<div class="meta">+ ${sells.length-1} autre(s) position(s) à vendre, voir « Mes positions ».</div>`:''}`}
   else if(mb){cls='wt';h=`<div class="at">${esc(mb[0])}</div><div>${esc(mb[1])} <span class="meta">(concerne tous les titres)</span></div>`}
   else if(top){const g=top.sig,z=sizeFor(top.sym,g),n=z.n;cls=z.half?'upl':'up';
     h=`<div class="at">Acheter ${esc(top.sym)} maintenant${z.half?', taille réduite':''}${INV[top.sym]?' (FNB inversé)':''}</div><div>${esc(g.name)}</div>
@@ -975,13 +981,25 @@ const getTr=()=>{try{return JSON.parse(ls.get('trades')||'[]')}catch(e){return [
 function addTr(t){const T=getTr();T.push(t);ls.set('trades',JSON.stringify(T.slice(-500)))}
 function trStats(){const T=getTr();if(!T.length)return '';const pl=T.reduce((a,t)=>a+(t.sell-t.buy)*t.q,0),inv=T.reduce((a,t)=>a+t.buy*t.q,0),w=T.filter(t=>t.sell>t.buy).length;
   return `Mes résultats réels : ${T.length} vente(s) · <b class="${pl>=0?'up':'dn'}">${pl>=0?'+':''}${f2(pl)} $</b> (${inv?(pl>=0?'+':'')+(pl/inv*100).toFixed(2)+' %':'—'}) · ${Math.round(w/T.length*100)} % gagnantes`}
-const getPos=()=>{try{return JSON.parse(ls.get('pos')||'[]')}catch(e){return []}};
+const getPos=()=>{try{const t0=new Date().setHours(0,0,0,0),P=JSON.parse(ls.get('pos')||'[]');P.forEach(p=>{if(p.nightDone&&p.ndDay!==t0){if(p.ndDay)p.nightDone=false;p.ndDay=t0}});return P}catch(e){return []}};
 const setPos=p=>{ls.set('pos',JSON.stringify(p));renderRank()};
 function lastPx(sym){if(sym===S.sym&&S.src!=='demo'&&['post','closed'].includes(phase())&&S.day&&S.day.c)return S.day.c;const b=sym===S.sym?S.bars:S.mb[sym];if(b&&b.length)return b[b.length-1].c;return S.wq[sym]?.c??null}
+function keepNight(p,px,Z){
+  if(INV[p.sym]||!Z||Z.reg!=='up')return null;const q=S.wq[p.sym]||(p.sym===S.sym?S.day:null);if(!q||!q.h||!q.l||q.h<=q.l)return null;
+  const pos=(px-q.l)/(q.h-q.l),rs=q.dp!=null?q.dp-(S.spy??0):0;if(pos<.8||rs<1)return null;
+  const tm=new Date();tm.setDate(tm.getDate()+1);while(!isTD(tm))tm.setDate(tm.getDate()+1);
+  if(new Date().getDay()===5||isFed(tm))return null;const ne=nextEarn(p.sym);if(ne&&Math.round((new Date(ne.date+'T12:00:00')-Date.now())/864e5)<=2)return null;
+  if(S.news.some(n=>n.big&&n.s<-.15&&Date.now()-n.at<6*3600e3&&(n.mkt||(n.who||S.sym)===p.sym)))return null;
+  const cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1'),gap=Math.max(.05,q.pc?(q.h-q.l)/q.pc:0);
+  const n=Math.min(p.q||0,cap>0?Math.floor(cap*rp/100/(px*gap)):Math.floor((p.q||0)/3));if(n<1)return null;
+  return {n,gap,why:`Forte tendance, fermeture près du haut du jour, titre plus fort que le marché (+${rs.toFixed(1)} pt). Tu peux garder ${n} action(s) pour la nuit et vendre le reste. Attention : aucun stop ne fonctionne avant 9 h 30, et un écart de ${Math.round(gap*100)} % à l'ouverture te coûterait environ ${f2(n*px*gap)} $. Ce soir, tu peux seulement placer un ordre limite de vente à la hausse, par exemple à ${f2(px*(1+gap/2))} $ ; demain à 9 h 30, ajoute ton stop.`};
+}
 function sellCheck(p){
   const px=lastPx(p.sym);if(px==null)return null;const m=NY(Date.now()).m,open=!['pre','post','closed'].includes(phase());
   const b=p.sym===S.sym?S.bars:S.mb[p.sym],Z=b&&b.length>21?zones(b):null,L=b?b.length-1:0;
+  if(p.overnight&&p.at<new Date().setHours(0,0,0,0)&&phase()==='pre')return null;
   if(p.stop&&px<=p.stop)return ['Stop touché',`Prix ${f2(px)} sous ton stop ${f2(p.stop)} : vends tout pour limiter la perte.`,'full'];
+  if(p.kind==='day'&&open&&m>=closeMin()-30&&!p.nightDone){const k=keepNight(p,px,Z);if(k)return ['Garder une partie ce soir',k.why,'night',k]}
   if(p.kind==='day'&&open&&m>=closeMin()-10)return ['Fin de séance','Day trading : ne garde rien après la fermeture.','full'];
   if(p.kind==='day'&&INV[p.sym]&&open&&m>=closeMin()-30)return ['FNB inversé','Ne jamais garder un FNB inversé après la fermeture.','full'];
   const bn=S.news.find(n=>n.big&&n.s<-.15&&Date.now()-n.at<20*60e3&&((n.who||S.sym)===p.sym));if(bn)return ['Grosse nouvelle négative',bn.title,p.kind==='day'?'full':'half'];
@@ -993,8 +1011,8 @@ function sellCheck(p){
 function renderPos(){
   const P=getPos(),el=$('pos');if(!el)return;$('trstats').innerHTML=trStats();
   el.innerHTML=P.length?P.map((p,i)=>{const px=lastPx(p.sym),pl=px!=null?(px-p.p)/p.p*100:null,sc=sellCheck(p);
-    return `<li class="${sc?(sc[2]==='half'?'half':'sell'):''}"><span class="tag ${pl==null?'wt':pl>=0?'up':'dn'}">${pl==null?'…':(pl>=0?'+':'')+pl.toFixed(2)+' %'}</span><div><b>${esc(p.sym)}</b> · ${p.q||'?'} action(s) à ${f2(p.p)} · ${p.kind==='day'?'day trading':'placement'}${sc?(sc[2]==='half'?' <span class="halfb">● Vendre la moitié</span>':' <span class="sellb">● Vendre tout</span>'):''}
-      <button type="button" class="x" data-sold="${i}">Vendu</button><button type="button" class="x" data-edit="${i}">Modifier</button>${sc&&sc[2]==='half'?`<button type="button" class="x" data-halfsold="${i}">Moitié vendue</button>`:''}<div class="t">${px!=null?'Prix actuel '+f2(px)+' · ':''}${p.stop?'stop '+f2(p.stop):'pas de stop'}${p.tgt?' · objectif '+f2(p.tgt):''}${sc?' · <b class="dn">'+esc(sc[0])+'</b> : '+esc(sc[1]):''}</div></div></li>`}).join(''):'<li><span></span><span class="t">Aucune position. Quand tu achètes, touche « J\'ai acheté » dans l\'encadré du haut, ou ajoute-la ici.</span></li>';
+    return `<li class="${sc?(sc[2]==='full'?'sell':'half'):''}"><span class="tag ${pl==null?'wt':pl>=0?'up':'dn'}">${pl==null?'…':(pl>=0?'+':'')+pl.toFixed(2)+' %'}</span><div><b>${esc(p.sym)}</b> · ${p.q||'?'} action(s) à ${f2(p.p)} · ${p.kind==='day'?'day trading':'placement'}${sc?(sc[2]==='half'?' <span class="halfb">● Vendre la moitié</span>':sc[2]==='night'?' <span class="halfb">● Garder une partie ce soir</span>':' <span class="sellb">● Vendre tout</span>'):''}
+      <button type="button" class="x" data-sold="${i}">Vendu</button><button type="button" class="x" data-edit="${i}">Modifier</button>${sc&&sc[2]==='half'?`<button type="button" class="x" data-halfsold="${i}">Moitié vendue</button>`:''}${sc&&sc[2]==='night'?`<button type="button" class="x" data-night="${i}" data-n="${sc[3].n}">Garder ${sc[3].n}, vendre le reste</button>`:''}<div class="t">${px!=null?'Prix actuel '+f2(px)+' · ':''}${p.stop?'stop '+f2(p.stop):'pas de stop'}${p.tgt?' · objectif '+f2(p.tgt):''}${sc?' · <b class="dn">'+esc(sc[0])+'</b> : '+esc(sc[1]):''}</div></div></li>`}).join(''):'<li><span></span><span class="t">Aucune position. Quand tu achètes, touche « J\'ai acheté » dans l\'encadré du haut, ou ajoute-la ici.</span></li>';
 }
 function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(ls.get('riskp')||'1');const q=S.wq[sym];
   const half=sym===S.sym?contextChecks().half:!!(q&&q.pc&&(q.h-q.l)/q.pc*100>=6);const rp=base/(half?2:1),per=Math.abs(g.p-g.stop);
@@ -1002,7 +1020,7 @@ function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(
 const buyNow=x=>x.cls==='up'&&!!x.sig&&!marketBlock()&&!getPos().some(p=>p.sym===x.sym);
 const buyHalf=x=>buyNow(x)&&sizeFor(x.sym,x.sig).half;
 function renderRank(){
-  const sc0=getPos().map(p=>[p.sym,sellCheck(p)]).filter(x=>x[1]),sellSet=new Set(sc0.filter(x=>x[1][2]==='full').map(x=>x[0])),halfSet=new Set(sc0.filter(x=>x[1][2]==='half').map(x=>x[0]));
+  const sc0=getPos().map(p=>[p.sym,sellCheck(p)]).filter(x=>x[1]),sellSet=new Set(sc0.filter(x=>x[1][2]==='full').map(x=>x[0])),halfSet=new Set(sc0.filter(x=>x[1][2]!=='full').map(x=>x[0]));
   const list=[...new Set([S.sym,...getPos().map(p=>p.sym),...rankList()])].map(evalSym).sort((a,b)=>(sellSet.has(b.sym)-sellSet.has(a.sym))||(halfSet.has(b.sym)-halfSet.has(a.sym))||b.sc-a.sc);
   try{renderPos()}catch(e){}
   try{renderAction(list)}catch(e){}
@@ -1031,7 +1049,7 @@ async function quote(){
 const ymd=d=>d.toLocaleDateString('fr-CA');
 function addNews(n,mkt,who){const id=(who||'')+n.id+n.headline;if(S.seen.has(id))return;S.seen.add(id);const t=(n.headline||'')+' '+(n.summary||'');
   const hd=n.headline||'',rel=mkt||aboutIt(who||S.sym,hd);
-  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:!NOISE.test(hd)&&rel&&(isBig(hd)||(CRYPTO.test(hd)&&CRYPTO_BIG.test(hd))),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
+  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:!NOISE.test(hd)&&rel&&(isBig(hd)||(CRYPTO.test(hd)&&CRYPTO_BIG.test(hd))),cat:FUT.test(n.headline||'')&&!NOISE.test(n.headline||''),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
 const add=addNews;
 async function peerQuotes(){try{const q=await get('/quote',{symbol:'SPY'});if(q&&q.c)S.spy=q.dp}catch(e){}
   try{const q=await get('/quote',{symbol:'BINANCE:BTCUSDT'});if(q&&q.c&&q.pc)S.btc=q.dp??(q.c-q.pc)/q.pc*100}catch(e){}
