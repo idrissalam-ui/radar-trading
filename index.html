@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100744">
+<meta name="appv" content="202612100747">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -106,6 +106,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div id="dlg" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px">
   <form id="dlgf" style="background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(380px,100%);display:grid;gap:10px">
     <b id="dlgt" style="font-size:18px"></b>
+    <div id="dlgch" style="display:flex;gap:6px;flex-wrap:wrap"></div>
     <label class="meta">Prix réel ($)<input id="dlgpx" inputmode="decimal" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-top:4px"></label>
     <label class="meta">Nombre d'actions<input id="dlgq" inputmode="numeric" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-top:4px"></label>
     <label class="meta" id="dlgstopl">Stop ($, facultatif)<input id="dlgstop" inputmode="decimal" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;margin-top:4px"></label>
@@ -353,8 +354,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-bought],[d
     const done=(px)=>{if(sellQ&&px)addTr({sym:p.sym,buy:p.p,sell:px,q:sellQ,at:Date.now(),kind:p.kind});p.q=keep;p.nightDone=true;p.overnight=true;p.stop=Math.max(p.stop||0,+(lastPx(p.sym)*0.97).toFixed(2));p.tgt=null;setPos(P);toast(`✓ ${keep} action(s) de ${p.sym} gardée(s) pour la nuit. Ce soir : ordre limite de vente à la hausse possible. Demain à 9 h 30 : place ton stop.`)};
     if(sellQ)openDlg(`Vente de ${sellQ} action(s) de ${p.sym} : prix réel`,lastPx(p.sym),sellQ,undefined,(px)=>done(px));else done(null)}
   else if(b.dataset.edit!=null){const P=getPos(),p=P[+b.dataset.edit];if(!p)return;openDlg(`Modifier ${p.sym}`,p.p,p.q,p.stop||null,(px,q,st)=>{p.p=px;p.q=q;p.stop=st;setPos(P);toast(`✓ ${p.sym} modifié.`)})}
-  else if(b.dataset.halfsold!=null){const P=getPos(),i=+b.dataset.halfsold,p=P[i];if(!p)return;openDlg(`Vente partielle de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),Math.floor((p.q||0)/2),undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q,at:Date.now(),kind:p.kind});p.q=Math.max(0,(p.q||0)-q);p.half=true;p.stop=p.p;p.tgt=null;if(p.q<=0)P.splice(i,1);setPos(P);toast(`✓ ${q} action(s) de ${p.sym} vendue(s) à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %). Stop remonté à ${f2(p.p)}.`)})}
-  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;openDlg(`Vente de ${p.sym} : prix et quantité vendus`,lastPx(p.sym),p.q,undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q:q||p.q,at:Date.now(),kind:p.kind});if(q&&q<p.q){p.q-=q;setPos(P)}else setPos(P.filter(x=>x.sym!==p.sym));toast(`✓ Vente de ${p.sym} enregistrée à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %).`)})}},true);
+  else if(b.dataset.halfsold!=null){const P=getPos(),i=+b.dataset.halfsold,p=P[i];if(!p)return;const cur2=lastPx(p.sym);openDlg(`Vente partielle de ${p.sym} : prix et quantité vendus`,p.tgt||cur2,Math.floor((p.q||0)/2),undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q,at:Date.now(),kind:p.kind});p.q=Math.max(0,(p.q||0)-q);p.half=true;p.stop=p.p;p.tgt=null;if(p.q<=0)P.splice(i,1);setPos(P);toast(`✓ ${q} action(s) de ${p.sym} vendue(s) à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %). Stop remonté à ${f2(p.p)}.`)},[['Objectif',p.tgt],['Actuel',cur2]])}
+  else{const P=getPos(),i=+b.dataset.sold,p=P[i];if(!p)return;const sc=sellCheck(p),cur=lastPx(p.sym),def=sc&&sc[0]==='Stop touché'&&p.stop?p.stop:sc&&/^Objectif/.test(sc[0])&&p.tgt?p.tgt:cur;openDlg(`Vente de ${p.sym} : prix et quantité vendus`,def,p.q,undefined,(px,q)=>{addTr({sym:p.sym,buy:p.p,sell:px,q:q||p.q,at:Date.now(),kind:p.kind});if(q&&q<p.q){p.q-=q;setPos(P)}else setPos(P.filter(x=>x.sym!==p.sym));toast(`✓ Vente de ${p.sym} enregistrée à ${f2(px)} (${px>=p.p?'+':''}${((px-p.p)/p.p*100).toFixed(2)} %).`)},[['Stop',p.stop],['Objectif',p.tgt],['Actuel',cur]])}},true);
+$('dlgch').onclick=e=>{const b=e.target.closest('[data-dv]');if(b){$('dlgpx').value=b.dataset.dv;$('dlgpx').focus()}};
 $('dlgx').onclick=()=>{$('dlg').style.display='none'};
 $('dlgf').onsubmit=e=>{e.preventDefault();const px=num($('dlgpx').value),q=parseInt($('dlgq').value)||0,st=num($('dlgstop').value);if(!(px>0))return;$('dlg').style.display='none';dlgOk&&dlgOk(px,q,st>0?st:null)};
 $('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,''),p=parseFloat($('ppx').value.replace(',','.'));if(!sym||!(p>0))return;
@@ -1004,7 +1006,7 @@ function renderAction(list){
 /* ---------- mes positions ---------- */
 let toastT;function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',3500)}
 let dlgOk=null;
-function openDlg(t,px,q,stop,ok){$('dlgt').textContent=t;$('dlgpx').value=px!=null?(+px).toFixed(2):'';$('dlgq').value=q||'';$('dlgstopl').style.display=stop===undefined?'none':'';$('dlgstop').value=stop?(+stop).toFixed(2):'';dlgOk=ok;$('dlg').style.display='flex';setTimeout(()=>$('dlgpx').select(),50)}
+function openDlg(t,px,q,stop,ok,ch){$('dlgch').innerHTML=(ch||[]).filter(c=>c[1]>0).map(c=>`<button type="button" data-dv="${(+c[1]).toFixed(2)}" style="min-height:36px;font-size:14px">${esc(c[0])} ${f2(c[1])}</button>`).join('');$('dlgt').textContent=t;$('dlgpx').value=px!=null?(+px).toFixed(2):'';$('dlgq').value=q||'';$('dlgstopl').style.display=stop===undefined?'none':'';$('dlgstop').value=stop?(+stop).toFixed(2):'';dlgOk=ok;$('dlg').style.display='flex';setTimeout(()=>$('dlgpx').select(),50)}
 const num=v=>parseFloat(String(v).replace(',','.').replace(/\s/g,''));
 const getTr=()=>{try{return JSON.parse(ls.get('trades')||'[]')}catch(e){return []}};
 function addTr(t){const T=getTr();T.push(t);ls.set('trades',JSON.stringify(T.slice(-500)))}
