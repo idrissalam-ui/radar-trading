@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612101315">
+<meta name="appv" content="202612101358">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -386,10 +386,11 @@ function autoBest(list){if(ls.get('autobest')==='0'||typing())return;const ready
   if(best&&best.sym!==S.sym&&Date.now()-S.autoAt>5*60e3){S.autoAt=Date.now();toast(`Affichage du meilleur titre : ${best.sym}`);go(best.sym)}}
 $('news').addEventListener('click',async e=>{const b=e.target.closest('[data-say]');if(!b)return;e.preventDefault();const n=NL[+b.dataset.say];if(!n)return;
   if(b.dataset.on){speechSynthesis.cancel();b.dataset.on='';b.textContent='🔊 Écouter';return}
-  say('');b.textContent='Traduction…';let fr;try{fr=await toFr(n.title+(n.sum?'. '+n.sum:''))}catch(x){fr=null}
+  say('');b.textContent='Chargement de l\'article…';const art=await getArticle(n.url);if(!art)toast('Article complet inaccessible (site payant ou bloqué) : lecture du résumé.');
+  b.textContent='Traduction…';let fr;try{fr=await toFr(n.title+'. '+(art||n.sum||''))}catch(x){fr=null}
   const box=$('fr'+b.dataset.say);if(fr){box.textContent=fr;box.style.cssText='margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--zone);font-size:15px';say(fr)}else{toast('Traduction indisponible pour l\'instant.');say(n.title)}
   b.dataset.on='1';b.textContent='⏹ Arrêter'});
-document.addEventListener('click',async e=>{if(e.target.id!=='saybig')return;const big=bigNews();if(!big)return;e.target.textContent='Traduction…';let fr=null;try{fr=await toFr(big.title+(big.sum?'. '+big.sum:''))}catch(x){}e.target.textContent='🔊 En français';if(fr){say(fr);toast(fr.slice(0,180))}else{toast('Traduction indisponible pour l\'instant.')}});
+document.addEventListener('click',async e=>{if(e.target.id!=='saybig')return;const big=bigNews();if(!big)return;e.target.textContent='Chargement…';const art=await getArticle(big.url);e.target.textContent='Traduction…';let fr=null;try{fr=await toFr(big.title+'. '+(art||big.sum||''))}catch(x){}e.target.textContent='🔊 En français';if(fr){say(fr);toast(fr.slice(0,180))}else{toast('Traduction indisponible pour l\'instant.')}});
 $('vrate').value=ls.get('vrate')||'0.8';$('vrate').onchange=()=>ls.set('vrate',$('vrate').value);
 const showVoice=()=>{const v=bestVoice();$('vname').textContent=v?`Voix utilisée : ${v.name} (${v.lang})`:'Aucune voix française trouvée : télécharge-en une dans les réglages de l\'iPhone.'};
 try{showVoice();speechSynthesis.onvoiceschanged=showVoice}catch(e){}
@@ -870,12 +871,25 @@ function draw(a,Z){
 }
 const ro=new ResizeObserver(()=>render());ro.observe(svg);
 
+const artCache={};
+async function getArticle(url){if(!/^https:\/\//.test(url||''))return null;if(artCache[url])return artCache[url];
+  try{const ac=new AbortController();setTimeout(()=>ac.abort(),15000);const r=await fetch('https://r.jina.ai/'+url,{signal:ac.signal,headers:{'X-Return-Format':'text'}});if(!r.ok)return null;let t=await r.text();
+    t=t.replace(/^[\s\S]*?Markdown Content:\s*/,'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[#*_>|`]+/g,' ');
+    const paras=t.split(/\n+/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>80&&/[.!?»"”]$/.test(x)&&!/cookie|subscribe|sign up|newsletter|advertis|all rights reserved|javascript/i.test(x));
+    const txt=paras.join(' ').slice(0,4500);if(txt.length<300)return null;return artCache[url]=txt}catch(e){return null}}
 const trCache={};
-async function toFr(t){if(!t)return '';if(trCache[t])return trCache[t];const parts=t.match(/[^.!?]{1,420}[.!?]?/g)||[t];let out=[];
-  for(const p of parts.slice(0,3)){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|fr&q='+encodeURIComponent(p.trim()));const j=await r.json();out.push(j&&j.responseData&&j.responseData.translatedText||p)}
+async function toFr(t){if(!t)return '';if(trCache[t])return trCache[t];
+  const chunks=[];let cur='';for(const sn of (t.match(/[^.!?]+[.!?]*\s*/g)||[t])){if((cur+sn).length>1500){if(cur)chunks.push(cur);cur=sn}else cur+=sn}if(cur)chunks.push(cur);
+  const out=[];for(const c of chunks){let tr=null;
+    try{const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q='+encodeURIComponent(c));if(r.ok){const j=await r.json();tr=(j[0]||[]).map(x=>x[0]).join('')}}catch(e){}
+    if(!tr){const sub=c.match(/[^.!?]{1,420}[.!?]?/g)||[c];const o=[];for(const p of sub){try{const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|fr&q='+encodeURIComponent(p.trim()));const j=await r.json();o.push(j&&j.responseData&&j.responseData.translatedText||p)}catch(e){o.push(p)}}tr=o.join(' ')}
+    out.push(tr)}
   return trCache[t]=out.join(' ')}
 function bestVoice(){const v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));const sc=x=>(/premium/i.test(x.name)?40:0)+(/enhanced|améliorée|amélioré/i.test(x.name)?30:0)+(/fr-CA/i.test(x.lang)?10:0)+(/amélie|audrey|thomas|aurélie/i.test(x.name)?5:0)+(x.localService?2:0);return v.sort((a,b)=>sc(b)-sc(a))[0]}
-function say(t){try{speechSynthesis.cancel();if(!t){$('player').style.display='none';return}const u=new SpeechSynthesisUtterance(t);u.lang='fr-CA';const v=bestVoice();if(v)u.voice=v;u.rate=+(ls.get('vrate')||'0.8');u.pitch=1;
+function say(t){try{speechSynthesis.cancel();if(!t){$('player').style.display='none';return}
+  const parts=[];let cur='';for(const sn of (t.match(/[^.!?]+[.!?]*\s*/g)||[t])){if((cur+sn).length>220){if(cur)parts.push(cur);cur=sn}else cur+=sn}if(cur)parts.push(cur);
+  const v=bestVoice(),rate=+(ls.get('vrate')||'0.8');let u;
+  parts.forEach((p,i)=>{u=new SpeechSynthesisUtterance(p);u.lang='fr-CA';if(v)u.voice=v;u.rate=rate;u.pitch=1;if(i<parts.length-1)speechSynthesis.speak(u)});
   u.onend=u.onerror=()=>{$('player').style.display='none';document.querySelectorAll('[data-say][data-on="1"]').forEach(b=>{b.dataset.on='';b.textContent='🔊 Écouter'})};
   $('plp').textContent='⏸ Pause';$('player').style.display='flex';speechSynthesis.speak(u)}catch(e){toast('Lecture audio non disponible sur cet appareil.')}}
 try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
