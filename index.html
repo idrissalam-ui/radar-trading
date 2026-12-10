@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100754">
+<meta name="appv" content="202612100756">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -307,7 +307,7 @@ const SEMIS=['MU','NVDA','AMD','AVGO','TSM','INTC','QCOM','MRVL','ARM','SNDK','S
 const TECH=['AAPL','MSFT','AMZN','META','GOOGL','NFLX','TSLA','PLTR','QQQ','UBER','ORCL','CRM'];
 const invFor=s=>SEMIS.includes(s)?['SOXS','SQQQ','PSQ']:TECH.includes(s)?['SQQQ','PSQ','SH']:['SH','PSQ','SQQQ'];
 const PEERS={SOXS:['SMH','NVDA','MU'],SQQQ:['QQQ','NVDA','AAPL'],PSQ:['QQQ','AAPL'],SH:['SPY','QQQ'],MU:['NVDA','AMD','SNDK','SMH'],NVDA:['AMD','AVGO','TSM','SMH'],AMD:['NVDA','INTC','TSM','SMH'],SNDK:['MU','WDC','SMH'],TSLA:['RIVN','GM','QQQ'],AAPL:['MSFT','GOOGL','QQQ'],META:['GOOGL','SNAP','QQQ'],AMZN:['MSFT','GOOGL','QQQ'],SPY:['QQQ','DIA','IWM'],QQQ:['SPY','NVDA','AAPL']};
-const peersFor=s=>{const v=ls.get('peers_'+s);return v!=null?v.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase()).slice(0,5):(PEERS[s]||['SPY','QQQ'])};
+const peersFor=s=>{const v=ls.get('peers_'+s);if(v==null&&!PEERS[s]){const e=typeof sectOf==='function'?sectOf(s):null;if(e&&SECT[e])return [...SECT[e][1].filter(x=>x!==s).slice(0,3),e]}return v!=null?v.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase()).slice(0,5):(PEERS[s]||['SPY','QQQ'])};
 const NY=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return {wd:p.weekday,m:(+p.hour%24)*60+ +p.minute}};
 const session=t=>{const {wd,m}=NY(t);if(wd==='Sat'||wd==='Sun')return 'Fin de semaine';return m<570?'Avant ouverture':m>=960?'Après fermeture':'Pendant la séance'};
 const BIG=/(buyback|repurchase|rachat d'actions|lockup|earnings|quarterly results|guidance|forecast|acqui|merger|buyout|takeover|fda|sec |probe|investigat|lawsuit|sues|downgrade|upgrade|bankrupt|recall|ceo |resign|stock split|halt|offering|tariff|federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll)/i;
@@ -369,7 +369,10 @@ $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start
 const go=sym=>{$('sym').value=sym;start();window.scrollTo({top:0,behavior:'smooth'})};
 $('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hplus'){const f=$('hadd');f.style.display=f.style.display==='none'?'flex':'none';if(f.style.display==='flex')$('haddsym').focus();return}go(b.dataset.s)};
 const getWatch=()=>{try{const w=JSON.parse(ls.get('watch')||'null');return Array.isArray(w)&&w.length?w:['MU','NVDA','AMD','TSLA','AAPL']}catch(e){return ['MU','NVDA','AMD','TSLA','AAPL']}};
-const setWatch=w=>{ls.set('watch',JSON.stringify([...new Set(w)].slice(0,15)));renderWatch()};
+const IND=[[/semicond/i,'SMH'],[/bank|financ|insur|capital market/i,'XLF'],[/oil|gas|energy/i,'XLE'],[/pharma|biotech|health|medical|life science/i,'XLV'],[/aerospace|defen/i,'ITA'],[/airline/i,'JETS'],[/software|internet|technology|communication equip|it serv/i,'XLK'],[/media|entertain|telecom/i,'XLC'],[/retail|consumer|auto|hotel|restaurant|leisure/i,'XLY'],[/food|beverage|tobacco|household/i,'XLP'],[/utilit/i,'XLU'],[/metal|mining|chemical|material/i,'XLB'],[/real estate|reit/i,'XLRE'],[/industrial|machinery|construction|transport|logistic/i,'XLI']];
+async function learnSym(sym){if(S.src!=='fh'||!key())return;try{if(!ls.get('ind_'+sym)&&!sectOf(sym)){const pr=await get('/stock/profile2',{symbol:sym}),i=pr&&pr.finnhubIndustry||'',m=IND.find(([re])=>re.test(i));if(m)ls.set('ind_'+sym,m[1])}
+  const q=await get('/quote',{symbol:sym});if(q&&q.c)S.wq[sym]=q;subscribeAll();renderWatch();renderSect();renderRank()}catch(e){}}
+const setWatch=w=>{const old=getWatch();ls.set('watch',JSON.stringify([...new Set(w)].slice(0,15)));renderWatch();w.filter(x=>!old.includes(x)).forEach(learnSym)};
 $('f').onsubmit=e=>{e.preventDefault();start()};
 $('src').onchange=start;
 $('tf').onchange=()=>{ls.set('tf',$('tf').value);start()};
@@ -589,7 +592,7 @@ function renderSigs(Z){journal(Z);renderStats();
 const SECT={XLK:['Technologie',['AAPL','MSFT','ORCL','CRM']],SMH:['Semi-conducteurs',['NVDA','AMD','MU','AVGO']],XLF:['Banques et finance',['JPM','BAC','GS','MS']],XLE:['Énergie',['XOM','CVX','OXY','SLB']],XLV:['Santé',['LLY','UNH','JNJ','ABBV']],XLI:['Industrie',['CAT','GE','BA','HON']],XLY:['Consommation discrétionnaire',['AMZN','TSLA','HD','MCD']],XLP:['Consommation de base',['WMT','COST','PG','KO']],XLU:['Services publics',['NEE','DUK','SO']],XLB:['Matériaux',['FCX','LIN','NUE']],XLRE:['Immobilier',['PLD','AMT','EQIX']],XLC:['Communications',['META','GOOGL','NFLX']],GDX:['Mines d\'or',['NEM','AEM']],
   ITA:['Défense et aérospatiale',['LMT','RTX','NOC','GD']],XBI:['Biotechnologies',['VRTX','REGN','AMGN','GILD']],KRE:['Banques régionales',['USB','PNC','TFC','KEY']],JETS:['Compagnies aériennes',['DAL','UAL','AAL','LUV']],
   XHB:['Construction résidentielle',['DHI','LEN','PHM']],XRT:['Commerce de détail',['TGT','TJX','ROST']],IGV:['Logiciels',['NOW','ADBE','PANW','INTU']],URA:['Nucléaire et uranium',['CCJ','CEG','VST']],TAN:['Énergie solaire',['FSLR','ENPH']]};
-const sectOf=sym=>{for(const [e,[n,l]] of Object.entries(SECT))if(l.includes(sym))return e;if(SEMIS.includes(sym))return 'SMH';if(TECH.includes(sym))return 'XLK';return null};
+const sectOf=sym=>{for(const [e,[n,l]] of Object.entries(SECT))if(l.includes(sym))return e;const st=ls.get('ind_'+sym);if(st)return st;if(SEMIS.includes(sym))return 'SMH';if(TECH.includes(sym))return 'XLK';return null};
 function sectRank(){return Object.keys(SECT).filter(e=>S.wq[e]&&S.wq[e].dp!=null).map(e=>({e,name:SECT[e][0],dp:S.wq[e].dp,rs:S.wq[e].dp-(S.spy??0)})).sort((a,b)=>b.rs-a.rs)}
 function renderSect(){
   const r=sectRank();if(!r.length){$('rot').innerHTML='<li><span></span><span class="t">Chargement des secteurs…</span></li>';return}
