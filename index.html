@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100756">
+<meta name="appv" content="202612100758">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -23,6 +23,11 @@ button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--co);outline-offset:2px}
 .fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .up{color:var(--up)}.dn{color:var(--dn)}.wt{color:var(--wait)}
+#posf{flex-wrap:wrap}#posf input{min-width:96px;flex:1}#posf select,#posf button{flex:1}
+#tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:40}
+#tabs button{border:0;border-radius:0;min-height:54px;font-weight:600;color:var(--mut);background:var(--bg)}#tabs button.on{color:var(--co);box-shadow:inset 0 3px 0 var(--co)}
+body{padding-bottom:70px}[data-pg]{display:none}body[data-tab=dec] [data-pg~=dec],body[data-tab=mkt] [data-pg~=mkt],body[data-tab=news] [data-pg~=news],body[data-tab=set] [data-pg~=set]{display:revert}
+section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .top{background:var(--co);color:#fff;padding:14px max(4vw,14px) 12px;padding-top:max(14px,env(safe-area-inset-top))}
@@ -104,6 +109,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
 <div class="alert" id="alert" role="alert"></div>
+<nav id="tabs" role="tablist"><button data-t="dec" class="on">Décider</button><button data-t="mkt">Marché</button><button data-t="news">Nouvelles</button><button data-t="set">Réglages</button></nav>
 <div id="dlg" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px">
   <form id="dlgf" style="background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(380px,100%);display:grid;gap:10px">
     <b id="dlgt" style="font-size:18px"></b>
@@ -146,7 +152,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .actb{margin-top:10px;min-height:40px}
 .evs{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;display:grid;gap:4px}
 </style>
-<section class="band" style="padding-bottom:0"><div class="wrap">
+<section data-pg="dec" class="band" style="padding-bottom:0"><div class="wrap">
   <h2>Que faire maintenant ?</h2>
   <div class="act" id="act"><div class="at">Analyse en cours…</div></div>
   <h2 style="margin-top:18px">Mes positions</h2>
@@ -156,15 +162,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="meta" style="margin:6px 0 0">À 15 h 30, si la tendance est forte et que rien de risqué n'est prévu le lendemain, l'appli peut proposer en orange de garder une petite partie pour la nuit, calculée sur le risque d'écart à l'ouverture (aucun stop ne fonctionne la nuit). L'appli surveille tes positions : « Vendre tout » en rouge (stop touché, fin de séance, grosse nouvelle négative, signal de vente) ou « Vendre la moitié » en orange (objectif atteint pendant une forte tendance, excès en haut de tendance). Après « Moitié vendue », le stop passe à ton prix d'achat : le reste ne peut plus perdre. Les positions restent seulement sur ce téléphone.</p>
 </div></section>
 
-<section class="band" style="padding-bottom:0"><div class="wrap">
+<section data-pg="dec" class="band" style="padding-bottom:0"><div class="wrap">
   <h2>Classement des titres</h2>
   <p class="meta" style="margin:-4px 0 8px">Du plus intéressant au moins intéressant en ce moment. Le même plan de trade, appliqué en direct à tes titres, aux FNB inversés et aux titres qui bougent le plus. Touche un titre pour l'ouvrir. <span id="rkinfo"></span></p>
   <ul class="rk" id="rank"><li><span class="d">Chargement…</span></li></ul>
   <button type="button" id="rkmore" style="margin-top:8px;width:100%">Voir les autres titres</button>
 </div></section>
 
-<section class="band" style="padding-bottom:0"><div class="wrap"><h2 id="dtitle" style="border-top:1px solid var(--line);padding-top:18px">Analyse détaillée</h2><p class="meta" style="margin:-4px 0 0">Le titre affiché ici change quand tu touches un titre plus haut.</p></div></section>
-<section class="band"><div class="wrap hero">
+<section data-pg="dec" class="band" style="padding-bottom:0"><div class="wrap"><h2 id="dtitle" style="border-top:1px solid var(--line);padding-top:18px">Analyse détaillée</h2><p class="meta" style="margin:-4px 0 0">Le titre affiché ici change quand tu touches un titre plus haut.</p></div></section>
+<section data-pg="dec" class="band"><div class="wrap hero">
   <div class="verdict">
     <div class="meta" id="name">—</div>
     <div class="big price num" id="px">—</div>
@@ -191,7 +197,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .x{min-height:32px;padding:0 10px;font-size:13px;float:right;margin-left:8px}
 .addrow{display:flex;gap:8px;margin-top:10px}.addrow input{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;text-transform:uppercase}.addrow input::placeholder,#sym::placeholder{text-transform:none}
 </style>
-<section class="band" style="padding-top:0"><div class="wrap cols">
+<section data-pg="mkt" class="band" style="padding-top:0"><div class="wrap cols">
   <div>
     <h2>Ma liste</h2>
     <ul class="news" id="wl"></ul>
@@ -207,7 +213,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap">
+<section data-pg="mkt" class="band" style="padding-top:0"><div class="wrap">
   <h2>Day trading ou garder ?</h2>
   <div class="cols" style="gap:16px">
     <div class="box" id="today"><p class="meta">Analyse en cours…</p></div>
@@ -219,7 +225,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="meta" style="margin-top:8px">Rien n'est jamais « évident » en bourse : un prix bas peut encore baisser. Cette analyse liste les raisons pour et contre, pas une certitude.</p>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap">
+<section data-pg="mkt" class="band" style="padding-top:0"><div class="wrap">
   <h2 id="sigh">Signaux du jour</h2>
   <p class="meta" style="margin:-4px 0 8px">Un signal est réussi si le prix atteint l'objectif avant le stop. Ce bilan se recalcule sur la journée en cours.</p>
   <ul class="news" id="sigs"></ul>
@@ -227,12 +233,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div id="stats"></div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap">
+<section data-pg="dec" class="band" style="padding-top:0"><div class="wrap">
   <h2>Indicateurs du moment</h2>
   <div class="grid" id="ind"></div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap cols">
+<section data-pg="news" class="band" style="padding-top:0"><div class="wrap cols">
   <div>
     <h2 id="sech">Le secteur aujourd'hui</h2>
     <div class="grid" id="sector"></div>
@@ -243,13 +249,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap cols">
-  <div>
+<section data-pg="news set" class="band" style="padding-top:0"><div class="wrap cols">
+  <div data-pg="news">
     <h2>Nouvelles du titre et du secteur</h2>
     <p class="meta" style="margin:-4px 0 8px">Chaque nouvelle indique si elle est sortie avant l'ouverture, pendant la séance ou après la fermeture (heure de l'Est).</p>
     <ul class="news" id="news"></ul>
   </div>
-  <div>
+  <div data-pg="set">
     <h2>Réglages</h2>
     <div class="box set">
       <label for="key">Clé Finnhub (gratuite)</label>
@@ -363,10 +369,13 @@ $('dlgx').onclick=()=>{$('dlg').style.display='none'};
 $('dlgf').onsubmit=e=>{e.preventDefault();const px=num($('dlgpx').value),q=parseInt($('dlgq').value)||0,st=num($('dlgstop').value);if(!(px>0))return;$('dlg').style.display='none';dlgOk&&dlgOk(px,q,st>0?st:null)};
 $('posf').onsubmit=e=>{e.preventDefault();const sym=$('psym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,''),p=parseFloat($('ppx').value.replace(',','.'));if(!sym||!(p>0))return;
   const kind=$('pkind').value,q=parseInt($('pq').value)||0;toast(`✓ Position ${sym} ajoutée.`);setPos([...getPos(),{sym,p,q,kind,at:Date.now(),stop:kind==='day'?+(p*0.98).toFixed(2):null,tgt:kind==='day'?+(p*1.03).toFixed(2):null}]);$('psym').value=$('ppx').value=$('pq').value='';subscribeAll()};
+const setTab=t=>{document.body.dataset.tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));ls.set('tab',t);window.scrollTo(0,0);try{render()}catch(e){}};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setTab(b.dataset.t)};
+document.body.dataset.tab='dec';
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
-const go=sym=>{$('sym').value=sym;start();window.scrollTo({top:0,behavior:'smooth'})};
+const go=sym=>{$('sym').value=sym;start();if(typeof setTab==='function'&&document.body.dataset.tab!=='dec')setTab('dec');window.scrollTo({top:0,behavior:'smooth'})};
 $('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hplus'){const f=$('hadd');f.style.display=f.style.display==='none'?'flex':'none';if(f.style.display==='flex')$('haddsym').focus();return}go(b.dataset.s)};
 const getWatch=()=>{try{const w=JSON.parse(ls.get('watch')||'null');return Array.isArray(w)&&w.length?w:['MU','NVDA','AMD','TSLA','AAPL']}catch(e){return ['MU','NVDA','AMD','TSLA','AAPL']}};
 const IND=[[/semicond/i,'SMH'],[/bank|financ|insur|capital market/i,'XLF'],[/oil|gas|energy/i,'XLE'],[/pharma|biotech|health|medical|life science/i,'XLV'],[/aerospace|defen/i,'ITA'],[/airline/i,'JETS'],[/software|internet|technology|communication equip|it serv/i,'XLK'],[/media|entertain|telecom/i,'XLC'],[/retail|consumer|auto|hotel|restaurant|leisure/i,'XLY'],[/food|beverage|tobacco|household/i,'XLP'],[/utilit/i,'XLU'],[/metal|mining|chemical|material/i,'XLB'],[/real estate|reit/i,'XLRE'],[/industrial|machinery|construction|transport|logistic/i,'XLI']];
@@ -1166,7 +1175,7 @@ function start(){
   if(S.src==='demo'){demo();render();return}
   if(!key()){S.bars=[];render();status('Clé Finnhub manquante dans cette fenêtre.');
     const al=$('alert');al.className='alert on';al.innerHTML='Clé Finnhub manquante ici : l\'icône de l\'écran d\'accueil a sa propre mémoire, séparée de Safari. <button type="button" id="gokey" style="min-height:36px;margin-left:8px;background:#fff;color:#0b1020;border:0">Coller ma clé</button>';
-    $('gokey').onclick=()=>{$('key').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('key').focus(),400)};
+    $('gokey').onclick=()=>{setTab('set');$('key').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('key').focus(),400)};
     $('rank').innerHTML='<li><span class="d">En attente de ta clé Finnhub (voir l\'encadré rouge en haut).</span></li>';$('sig').textContent='Clé Finnhub manquante';return}
   loadBars();loadMB();loadExt();render();connectWS();backfillAll();S.timers.push(setInterval(backfillAll,5*60e3));S.timers.push(setInterval(()=>{diag();render()},10e3));S.timers.push(setInterval(()=>{renderRank();saveMB()},20e3));setTimeout(renderRank,3000);quote();news();
   peerQuotes();setTimeout(()=>scan(),12000);S.timers.push(setInterval(()=>scan(),60e3));setTimeout(peerNews,3000);setTimeout(earnings,6000);setTimeout(fundamentals,9000);
