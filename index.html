@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100747">
+<meta name="appv" content="202612100754">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -99,6 +99,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     </form>
   </div>
   <div class="wrap presets" id="presets"></div>
+  <form class="wrap" id="hadd" style="display:none;gap:8px;margin-top:8px"><input id="haddsym" placeholder="Symbole à ajouter (ex. NFLX)" autocomplete="off" autocapitalize="characters" style="flex:1;min-height:40px;border-radius:10px;border:0;padding:0 10px;color:#0b1020;background:#fff;text-transform:uppercase"><button type="submit" style="min-height:40px;background:#fff;color:#0b1020;border:0">Ajouter</button></form>
   <div class="wrap stat" id="stat"></div>
   <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
@@ -333,6 +334,7 @@ $('cap').value=ls.get('cap')||'';$('riskp').value=ls.get('riskp')||'1';
 $('cap').onchange=()=>{ls.set('cap',$('cap').value.replace(',','.').replace(/\s/g,''));render()};$('riskp').onchange=()=>{ls.set('riskp',$('riskp').value);render()};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-rm],[data-add]');if(!t)return;
   if(t.dataset.go)go(t.dataset.go);else if(t.dataset.rm)setWatch(getWatch().filter(x=>x!==t.dataset.rm));else if(t.dataset.add)setWatch([...getWatch(),t.dataset.add])});
+$('hadd').onsubmit=e=>{e.preventDefault();$('addsym').value=$('haddsym').value;$('haddsym').value='';$('addf').requestSubmit();toast('✓ Titre ajouté à ta liste.');$('haddsym').focus()};
 $('addf').onsubmit=e=>{e.preventDefault();const v=$('addsym').value.trim().toUpperCase().replace(/[^A-Z.\-]/g,'');if(v){setWatch([...getWatch(),v]);$('addsym').value='';if(S.src==='fh')get('/quote',{symbol:v}).then(q=>{if(q&&q.c){S.wq[v]=q;renderWatch()}}).catch(()=>{})}};
 $('fee').value=ls.get('fee')||'';$('fx').value=ls.get('fx')||'0';
 $('fee').onchange=()=>{ls.set('fee',$('fee').value.replace(',','.'));renderStats()};$('fx').onchange=()=>{ls.set('fx',$('fx').value);renderStats()};
@@ -365,7 +367,7 @@ $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.')
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
 const go=sym=>{$('sym').value=sym;start();window.scrollTo({top:0,behavior:'smooth'})};
-$('presets').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.s)};
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='hplus'){const f=$('hadd');f.style.display=f.style.display==='none'?'flex':'none';if(f.style.display==='flex')$('haddsym').focus();return}go(b.dataset.s)};
 const getWatch=()=>{try{const w=JSON.parse(ls.get('watch')||'null');return Array.isArray(w)&&w.length?w:['MU','NVDA','AMD','TSLA','AAPL']}catch(e){return ['MU','NVDA','AMD','TSLA','AAPL']}};
 const setWatch=w=>{ls.set('watch',JSON.stringify([...new Set(w)].slice(0,15)));renderWatch()};
 $('f').onsubmit=e=>{e.preventDefault();start()};
@@ -632,9 +634,9 @@ function row(sym,mine){
     ${mine?`<button type="button" class="x" data-rm="${esc(sym)}" aria-label="Retirer ${esc(sym)}">✕</button>`:`<button type="button" class="x" data-add="${esc(sym)}" aria-label="Ajouter ${esc(sym)}">+ Ajouter</button>`}
     <div class="t">${t?`<span class="${t.cls}">${t.lab}</span>`:''}${er?' · <b class="dn">résultats dans 3 jours</b>':''}${!mine&&t?' · '+esc(t.why.join(', ')):''}</div></div></li>`;
 }
-function renderWatch(){
+function renderWatch(){if(typing()&&document.activeElement.id!=='haddsym'&&document.activeElement.id!=='addsym')return;
   const w=getWatch();
-  $('presets').innerHTML=w.map(p=>{const q=S.wq[p];return `<button type="button" data-s="${esc(p)}">${esc(p)}${q?` <span style="opacity:.85">${q.dp>=0?'+':''}${q.dp.toFixed(1)}%</span>`:''}</button>`}).join('');
+  $('presets').innerHTML='<button type="button" id="hplus" aria-label="Ajouter un titre">+ Ajouter</button>'+w.map(p=>{const q=S.wq[p];return `<button type="button" data-s="${esc(p)}">${esc(p)}${q?` <span style="opacity:.85">${q.dp>=0?'+':''}${q.dp.toFixed(1)}%</span>`:''}</button>`}).join('');
   $('wl').innerHTML=w.map(x=>row(x,true)).join('');
   const mktDn=S.spy!=null&&S.spy<=-0.7;
   const sug=UNIVERSE.filter(x=>!w.includes(x)&&S.wq[x]&&!S.earnSoon.has(x)&&!['SPY','QQQ','IWM'].includes(x)&&(!INV[x]||mktDn)).map(x=>[x,tag(S.wq[x],x)]).filter(([,t])=>t&&t.sc>=3).sort((a,b)=>b[1].sc-a[1].sc||Math.abs(b[1].rs)-Math.abs(a[1].rs)).slice(0,6);
@@ -1050,7 +1052,8 @@ function sizeFor(sym,g){const cap=parseFloat(ls.get('cap')||''),base=parseFloat(
   const n=cap>0?Math.floor(Math.min(cap*rp/100/per,cap/g.p)):null;return {n,half,rp,per,cost:n!=null?n*g.p:null,loss:n!=null?n*per:null}}
 const buyNow=x=>x.cls==='up'&&!!x.sig&&!marketBlock()&&!getPos().some(p=>p.sym===x.sym);
 const buyHalf=x=>buyNow(x)&&sizeFor(x.sym,x.sig).half;
-function renderRank(){
+const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|SELECT)$/.test(a.tagName)&&a.id!=='sym'};
+function renderRank(){if(typing())return;
   const sc0=getPos().map(p=>[p.sym,sellCheck(p)]).filter(x=>x[1]),sellSet=new Set(sc0.filter(x=>x[1][2]==='full').map(x=>x[0])),halfSet=new Set(sc0.filter(x=>x[1][2]!=='full').map(x=>x[0]));
   const list=[...new Set([S.sym,...getPos().map(p=>p.sym),...rankList()])].map(evalSym).sort((a,b)=>(sellSet.has(b.sym)-sellSet.has(a.sym))||(halfSet.has(b.sym)-halfSet.has(a.sym))||b.sc-a.sc);
   try{renderPos()}catch(e){}
