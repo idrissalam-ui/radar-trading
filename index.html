@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100905">
+<meta name="appv" content="202612101315">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -274,6 +274,9 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
       <p class="meta" style="margin-top:6px">Le bilan cumulé déduit ces frais (achat + vente) pour montrer ton vrai résultat.</p>
       <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="autobest" style="width:22px;height:22px;min-height:0"> Afficher automatiquement le meilleur titre</label>
       <p class="meta" style="margin-top:4px">À l'ouverture de l'appli, et dès qu'un nouveau titre passe en « Acheter maintenant ».</p>
+      <label for="vrate">Vitesse de lecture</label>
+      <div class="row"><select id="vrate"><option value="0.65">Très lente</option><option value="0.75">Lente</option><option value="0.8">Posée (recommandée)</option><option value="0.9">Normale</option><option value="1">Rapide</option></select><button type="button" id="vtest">🔊 Tester</button></div>
+      <p class="meta" id="vname" style="margin-top:6px"></p>
       <p class="meta" style="margin-top:10px">Voix plus naturelle : sur l'iPhone, Réglages → Accessibilité → Contenu énoncé → Voix → Français (Canada) → télécharge une voix « améliorée » ou « premium » (ex. Amélie). L'appli la choisira automatiquement.</p>
       <label for="sens">Sensibilité des signaux bas / haut</label>
       <select id="sens"><option value="prudent">Prudent (moins de signaux, plus sûrs)</option><option value="normal">Normal</option><option value="agressif">Agressif (plus de signaux)</option></select>
@@ -387,6 +390,10 @@ $('news').addEventListener('click',async e=>{const b=e.target.closest('[data-say
   const box=$('fr'+b.dataset.say);if(fr){box.textContent=fr;box.style.cssText='margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--zone);font-size:15px';say(fr)}else{toast('Traduction indisponible pour l\'instant.');say(n.title)}
   b.dataset.on='1';b.textContent='⏹ Arrêter'});
 document.addEventListener('click',async e=>{if(e.target.id!=='saybig')return;const big=bigNews();if(!big)return;e.target.textContent='Traduction…';let fr=null;try{fr=await toFr(big.title+(big.sum?'. '+big.sum:''))}catch(x){}e.target.textContent='🔊 En français';if(fr){say(fr);toast(fr.slice(0,180))}else{toast('Traduction indisponible pour l\'instant.')}});
+$('vrate').value=ls.get('vrate')||'0.8';$('vrate').onchange=()=>ls.set('vrate',$('vrate').value);
+const showVoice=()=>{const v=bestVoice();$('vname').textContent=v?`Voix utilisée : ${v.name} (${v.lang})`:'Aucune voix française trouvée : télécharge-en une dans les réglages de l\'iPhone.'};
+try{showVoice();speechSynthesis.onvoiceschanged=showVoice}catch(e){}
+$('vtest').onclick=()=>{showVoice();say('Bonjour Idrissa. Voici la vitesse de lecture choisie pour tes nouvelles.')};
 $('plp').onclick=()=>{if(speechSynthesis.paused){speechSynthesis.resume();$('plp').textContent='⏸ Pause'}else{speechSynthesis.pause();$('plp').textContent='▶ Reprendre'}};
 $('pls').onclick=()=>say('');
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
@@ -868,7 +875,7 @@ async function toFr(t){if(!t)return '';if(trCache[t])return trCache[t];const par
   for(const p of parts.slice(0,3)){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|fr&q='+encodeURIComponent(p.trim()));const j=await r.json();out.push(j&&j.responseData&&j.responseData.translatedText||p)}
   return trCache[t]=out.join(' ')}
 function bestVoice(){const v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));const sc=x=>(/premium/i.test(x.name)?40:0)+(/enhanced|améliorée|amélioré/i.test(x.name)?30:0)+(/fr-CA/i.test(x.lang)?10:0)+(/amélie|audrey|thomas|aurélie/i.test(x.name)?5:0)+(x.localService?2:0);return v.sort((a,b)=>sc(b)-sc(a))[0]}
-function say(t){try{speechSynthesis.cancel();if(!t){$('player').style.display='none';return}const u=new SpeechSynthesisUtterance(t);u.lang='fr-CA';const v=bestVoice();if(v)u.voice=v;u.rate=.95;u.pitch=1;
+function say(t){try{speechSynthesis.cancel();if(!t){$('player').style.display='none';return}const u=new SpeechSynthesisUtterance(t);u.lang='fr-CA';const v=bestVoice();if(v)u.voice=v;u.rate=+(ls.get('vrate')||'0.8');u.pitch=1;
   u.onend=u.onerror=()=>{$('player').style.display='none';document.querySelectorAll('[data-say][data-on="1"]').forEach(b=>{b.dataset.on='';b.textContent='🔊 Écouter'})};
   $('plp').textContent='⏸ Pause';$('player').style.display='flex';speechSynthesis.speak(u)}catch(e){toast('Lecture audio non disponible sur cet appareil.')}}
 try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
