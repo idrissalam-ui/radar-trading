@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100801">
+<meta name="appv" content="202612100803">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -24,8 +24,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .up{color:var(--up)}.dn{color:var(--dn)}.wt{color:var(--wait)}
 #posf{flex-wrap:wrap}#posf input{min-width:96px;flex:1}#posf select,#posf button{flex:1}
-#tabs{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:40}
-#tabs button{border:0;border-radius:0;min-height:54px;font-weight:600;color:var(--mut);background:var(--bg)}#tabs button.on{color:var(--co);box-shadow:inset 0 3px 0 var(--co)}
+#tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-bottom:1px solid var(--line);z-index:40}
+#tabs button{border:0;border-radius:0;min-height:54px;font-weight:600;color:var(--mut);background:var(--bg)}#tabs button.on{color:var(--co);box-shadow:inset 0 -3px 0 var(--co)}
 [data-pg]{display:none}body[data-tab=dec] [data-pg~=dec],body[data-tab=mkt] [data-pg~=mkt],body[data-tab=news] [data-pg~=news],body[data-tab=set] [data-pg~=set]{display:revert}
 section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -109,6 +109,7 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
   <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
 <div class="alert" id="alert" role="alert"></div>
+<nav id="tabs" role="tablist"><button data-t="dec" class="on">Décider</button><button data-t="mkt">Marché</button><button data-t="news">Nouvelles</button><button data-t="set">Réglages</button></nav>
 <div id="dlg" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px">
   <form id="dlgf" style="background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(380px,100%);display:grid;gap:10px">
     <b id="dlgt" style="font-size:18px"></b>
@@ -300,7 +301,6 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
   </div>
 </div></section>
 
-<nav id="tabs" role="tablist"><button data-t="dec" class="on">Décider</button><button data-t="mkt">Marché</button><button data-t="news">Nouvelles</button><button data-t="set">Réglages</button></nav>
 <script>
 {
 const $=id=>document.getElementById(id);
