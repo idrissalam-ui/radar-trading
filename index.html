@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100810">
+<meta name="appv" content="202612100815">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -379,6 +379,12 @@ S.autoAt=0;S.autoFirst=true;
 function autoBest(list){if(ls.get('autobest')==='0'||typing())return;const ready=list.filter(x=>x.reg);if(ready.length<5)return;
   const buy=list.find(x=>buyNow(x)),best=buy||(S.autoFirst?ready[0]:null);S.autoFirst=false;
   if(best&&best.sym!==S.sym&&Date.now()-S.autoAt>5*60e3){S.autoAt=Date.now();toast(`Affichage du meilleur titre : ${best.sym}`);go(best.sym)}}
+$('news').addEventListener('click',async e=>{const b=e.target.closest('[data-say]');if(!b)return;e.preventDefault();const n=NL[+b.dataset.say];if(!n)return;
+  if(b.dataset.on){speechSynthesis.cancel();b.dataset.on='';b.textContent='🔊 Écouter';return}
+  say('');b.textContent='Traduction…';let fr;try{fr=await toFr(n.title+(n.sum?'. '+n.sum:''))}catch(x){fr=null}
+  const box=$('fr'+b.dataset.say);if(fr){box.textContent=fr;box.style.cssText='margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--zone);font-size:15px';say(fr)}else{toast('Traduction indisponible pour l\'instant.');say(n.title)}
+  b.dataset.on='1';b.textContent='⏹ Arrêter'});
+document.addEventListener('click',async e=>{if(e.target.id!=='saybig')return;const big=bigNews();if(!big)return;e.target.textContent='Traduction…';let fr=null;try{fr=await toFr(big.title+(big.sum?'. '+big.sum:''))}catch(x){}e.target.textContent='🔊 En français';if(fr){say(fr);toast(fr.slice(0,180))}else{toast('Traduction indisponible pour l\'instant.')}});
 $('savecost').onclick=()=>{ls.set('cost_'+S.sym,$('cost').value.replace(',','.').trim());renderPace()};
 $('savepeers').onclick=()=>{ls.set('peers_'+S.sym,$('peers').value.trim());start()};
 
@@ -807,7 +813,7 @@ function render(){try{renderExt()}catch(e){}$('dtitle').textContent='Analyse dé
 const bigWin=()=>(['Mon','Sat','Sun'].includes(NY(Date.now()).wd)?66:18)*3600e3;
 function bigNews(){const lim=Date.now()-bigWin();return S.news.filter(n=>n.big&&n.at>lim).sort((a,b)=>b.at-a.at)[0]||null}
 function alertBar(big){const al=$('alert');if(!big){al.className='alert';return}
-  al.className='alert on'+(big.s>0?' pos':'');const tx=`${big.pol?'Nouvelle politique':big.cr?'Nouvelle crypto (impact marché)':'Grosse nouvelle'}${big.who?' ('+big.who+')':big.mkt?' (marché)':''} · ${session(big.at)} ${hm(big.at)} : ${big.title}`;const ok=/^https:\/\//.test(big.url||'');al.innerHTML=ok?`<a href="${esc(big.url)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">${esc(tx)}</a> <span style="white-space:nowrap">· Lire ›</span>`:esc(tx)}
+  al.className='alert on'+(big.s>0?' pos':'');const tx=`${big.pol?'Nouvelle politique':big.cr?'Nouvelle crypto (impact marché)':'Grosse nouvelle'}${big.who?' ('+big.who+')':big.mkt?' (marché)':''} · ${session(big.at)} ${hm(big.at)} : ${big.title}`;const ok=/^https:\/\//.test(big.url||'');al.innerHTML=ok?`<a href="${esc(big.url)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">${esc(tx)}</a> <span style="white-space:nowrap">· Lire ›</span> <button type="button" id="saybig" style="min-height:32px;margin-left:6px;background:#fff;color:#0b1020;border:0;font-size:14px">🔊 En français</button>`:esc(tx)+' <button type="button" id="saybig" style="min-height:32px;margin-left:6px;background:#fff;color:#0b1020;border:0;font-size:14px">🔊 En français</button>'}
 function nextEarn(s){return (S.earn||[]).filter(e=>e.symbol===s).sort((a,b)=>a.date<b.date?-1:1)[0]}
 function renderSector(){
   $('sech').textContent=S.peers.length?`Le secteur aujourd'hui`:'Secteur : aucun titre choisi';
@@ -853,12 +859,18 @@ function draw(a,Z){
 }
 const ro=new ResizeObserver(()=>render());ro.observe(svg);
 
+const trCache={};
+async function toFr(t){if(!t)return '';if(trCache[t])return trCache[t];const parts=t.match(/[^.!?]{1,420}[.!?]?/g)||[t];let out=[];
+  for(const p of parts.slice(0,3)){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|fr&q='+encodeURIComponent(p.trim()));const j=await r.json();out.push(j&&j.responseData&&j.responseData.translatedText||p)}
+  return trCache[t]=out.join(' ')}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-CA';const v=speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u)}catch(e){toast('Lecture audio non disponible sur cet appareil.')}}
+let NL=[];
 function renderNews(){
-  const list=S.news.slice().sort((x,y)=>y.at-x.at).slice(0,30);
+  const list=S.news.slice().sort((x,y)=>y.at-x.at).slice(0,30);NL=list;
   if(!list.length){$('news').innerHTML='<li><span></span><span class="t">Aucune nouvelle pour l\'instant.</span></li>';return}
   $('news').innerHTML=list.map(n=>{const c=n.s>.15?['up','Positif']:n.s<-.15?['dn','Négatif']:['wt','Neutre'];
     const h=/^https:\/\//.test(n.url||'')?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title);
-    return `<li class="${n.big?'bign':''}"><span class="tag ${c[0]}">${n.big?(n.pol?'Politique · ':n.cr?'Crypto · ':'Grosse · '):''}${c[1]}</span><div>${h}<div class="t">${n.who?'<b>'+esc(n.who)+'</b> · ':n.mkt?'Marché · ':''}${session(n.at)} · ${new Date(n.at).toLocaleDateString('fr-CA',{weekday:'short',day:'numeric'})} ${hm(n.at)} · ${esc(n.src)}</div></div></li>`}).join('');
+    return `<li class="${n.big?'bign':''}"><span class="tag ${c[0]}">${n.big?(n.pol?'Politique · ':n.cr?'Crypto · ':'Grosse · '):''}${c[1]}</span><div>${h}<button type="button" class="x" data-say="${list.indexOf(n)}" aria-label="Écouter en français">🔊 Écouter</button><div class="t">${n.who?'<b>'+esc(n.who)+'</b> · ':n.mkt?'Marché · ':''}${session(n.at)} · ${new Date(n.at).toLocaleDateString('fr-CA',{weekday:'short',day:'numeric'})} ${hm(n.at)} · ${esc(n.src)}</div></div><div class="fr" id="fr${list.indexOf(n)}"></div></li>`}).join('');
 }
 
 /* ---------- barres à partir des transactions ---------- */
@@ -1103,7 +1115,7 @@ async function quote(){
 const ymd=d=>d.toLocaleDateString('fr-CA');
 function addNews(n,mkt,who){const id=(who||'')+n.id+n.headline;if(S.seen.has(id))return;S.seen.add(id);const t=(n.headline||'')+' '+(n.summary||'');
   const hd=n.headline||'',rel=mkt||aboutIt(who||S.sym,hd);
-  S.news.push({title:n.headline,url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:!NOISE.test(hd)&&rel&&(isBig(hd)||(CRYPTO.test(hd)&&CRYPTO_BIG.test(hd))),cat:FUT.test(n.headline||'')&&!NOISE.test(n.headline||''),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
+  S.news.push({title:n.headline,sum:(n.summary||'').slice(0,400),url:n.url,src:n.source||'',at:(n.datetime||0)*1000,s:tone(t),big:!NOISE.test(hd)&&rel&&(isBig(hd)||(CRYPTO.test(hd)&&CRYPTO_BIG.test(hd))),cat:FUT.test(n.headline||'')&&!NOISE.test(n.headline||''),pol:POL.test(n.headline||''),cr:CRYPTO.test(n.headline||''),mkt,who})}
 const add=addNews;
 async function peerQuotes(){try{const q=await get('/quote',{symbol:'SPY'});if(q&&q.c)S.spy=q.dp}catch(e){}
   try{const q=await get('/quote',{symbol:'BINANCE:BTCUSDT'});if(q&&q.c&&q.pc)S.btc=q.dp??(q.c-q.pc)/q.pc*100}catch(e){}
