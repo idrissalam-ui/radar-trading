@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612100735">
+<meta name="appv" content="202612100740">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -954,6 +954,18 @@ function marketBlock(){
   if(ph==='late')return ['Fin de séance : plus de nouvelle position','Vends tes positions de day trading avant 16 h.'];
   return null;
 }
+function eventBet(){
+  if(S.src==='demo'||INV[S.sym])return null;const ev=S.news.filter(n=>n.cat&&!n.mkt&&!n.who&&Date.now()-n.at<5*864e5&&n.s>=0&&!/earnings|results|report/i.test(n.title)).sort((a,b)=>b.at-a.at)[0];if(!ev)return null;
+  const crit=[],m=S.met||{},r5=+m['5DayPriceReturnDaily'],q=S.day||S.wq[S.sym]||{},rs=q.dp!=null?q.dp-(S.spy??0):null;
+  crit.push([true,'Événement annoncé : '+ev.title]);
+  crit.push([isNaN(r5)?(q.dp??0)<5:r5<8,isNaN(r5)?`Pas de forte hausse aujourd'hui (${q.dp!=null?q.dp.toFixed(1)+' %':'—'})`:`Hausse sur 5 jours limitée (${r5.toFixed(1)} %)`]);
+  const b=S.bars,Z=b.length>21?zones(b):null;crit.push([(Z&&Z.reg==='up')||(rs!=null&&rs>0),`Tendance ${Z?({up:'haussière',down:'baissière',range:'sans direction'})[Z.reg]:'—'}, ${rs!=null?(rs>=0?'+':'')+rs.toFixed(1)+' pt vs marché':''}`]);
+  const tm=new Date();tm.setDate(tm.getDate()+1);while(!isTD(tm))tm.setDate(tm.getDate()+1);const ne=nextEarn(S.sym),eSoon=ne&&Math.round((new Date(ne.date+'T12:00:00')-Date.now())/864e5)<=2,badN=S.news.some(n=>n.big&&n.s<-.15&&Date.now()-n.at<24*3600e3&&(n.mkt||!n.who));
+  crit.push([!isFed(tm)&&!eSoon&&!badN,isFed(tm)?'Fed demain':eSoon?'Résultats dans 2 jours':badN?'Grosse nouvelle négative récente':'Aucun autre risque majeur prévu']);
+  const px=lastPx(S.sym)??q.c,cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1'),gap=Math.max(.05,q.pc&&q.h?(q.h-q.l)/q.pc:0),n=cap>0&&px?Math.floor(cap*rp/100/(px*gap)):null;
+  crit.push([true,n!=null?`Taille sur le risque d'écart (${Math.round(gap*100)} %) : ${n} action(s), perte possible ≈ ${f2(n*px*gap)} $`:'Entre ton capital dans Réglages pour la taille']);
+  return {ok:crit.every(c=>c[0]),crit,ev,n,px,gap};
+}
 function renderAction(list){
   const el=$('act'),mb=marketBlock(),cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1');
   const held=new Set(getPos().map(p=>p.sym)),top=list.find(x=>x.cls==='up'&&x.sig&&!held.has(x.sym)),watch=list.find(x=>x.reg==='up'&&!x.er)||list.find(x=>x.reg);
@@ -970,6 +982,7 @@ function renderAction(list){
   const me=list.find(x=>x.sym===S.sym);if(me&&(!top||top.sym!==S.sym))h+=`<div class="evs"><div><b>${esc(S.sym)}</b> (affiché plus bas) : <span class="${me.cls}">${esc(mb?'pause, comme tout le marché':me.v)}</span> <button type="button" class="lnk" id="godet" style="min-height:28px;text-decoration:underline">voir le détail</button></div></div>`;
   const m=NY(Date.now()).m,evs=todayEvents().filter(e=>e.to>m);
   if(evs.length&&S.src!=='demo')h+=`<div class="evs">${evs.map(e=>`<div>${e.from<=m?'🔴':'⚠'} <b>${e.from<=m?'En cours':e.t>m?'Dans '+(e.t-m>=60?Math.floor((e.t-m)/60)+' h '+String((e.t-m)%60).padStart(2,'0'):(e.t-m)+' min'):'Maintenant'}</b> · ${esc(e.label)}${e.scope==='s'?' <span class="meta">(ce titre)</span>':''} · pause ${hhmm(e.from)}–${hhmm(e.to)} · revoir à ${esc(e.review)}</div>`).join('')}</div>`;
+  const eb=eventBet();if(eb)h+=`<div class="evs"><div><b>${eb.ok?'💡 Pari sur événement possible':'Événement annoncé, pari déconseillé'} : ${esc(S.sym)}</b></div>${eb.crit.map(c=>`<div>${c[0]?'<span class="up">✓</span>':'<span class="dn">✗</span>'} ${esc(c[1])}</div>`).join('')}${eb.ok?`<div class="meta">Plan : acheter près de la fermeture la veille, vendre la moitié à l'ouverture si le titre bondit, stop dès 9 h 30 sur le reste. C'est un pari, pas un day trade.</div>`:''}</div>`;
   el.className='act '+cls;el.innerHTML=h;const gd=$('godet');if(gd)gd.onclick=()=>$('dtitle').scrollIntoView({behavior:'smooth'});
 }
 /* ---------- mes positions ---------- */
