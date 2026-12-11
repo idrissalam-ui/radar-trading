@@ -25,7 +25,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     await sleep(150);
   }
-  fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ updated: Date.now(), q: summary }));
+  // VIX (indice de peur) à chaque passage
+  let vix = null;
+  try { const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?interval=5m&range=1d', { headers: { 'User-Agent': 'Mozilla/5.0' } }); const m = (await r.json()).chart.result[0].meta; vix = { c: m.regularMarketPrice, pc: m.chartPreviousClose ?? m.previousClose }; } catch (e) { }
+  fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify({ updated: Date.now(), q: summary, vix }));
+  // Volatilité quotidienne (ATR 14 jours) : calculée une fois par jour, réutilisée ensuite
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  let atr = null;
+  try { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY || 'idrissalam-ui/radar-trading'}/data/data/atr.json?t=${Date.now()}`); if (r.ok) { const j = await r.json(); if (j.day === day && Object.keys(j.a || {}).length > 20) atr = j; } } catch (e) { }
+  if (!atr) {
+    atr = { day, a: {} };
+    for (const s of [...syms, '^VIX']) {
+      try {
+        const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?interval=1d&range=2mo`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        if (!r.ok) continue;
+        const res = (await r.json()).chart.result[0], q = res.indicators.quote[0];
+        let d = res.timestamp.map((t, i) => ({ d: new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), h: q.high[i], l: q.low[i], c: q.close[i] })).filter(x => x.c != null && x.h != null);
+        d = d.filter(x => x.d < day);
+        if (d.length < 16) continue;
+        let tr = 0; for (let k = d.length - 14; k < d.length; k++) { const x = d[k], p = d[k - 1]; tr += Math.max(x.h - x.l, Math.abs(x.h - p.c), Math.abs(x.l - p.c)); }
+        const L = d[d.length - 1];
+        if (s === '^VIX') atr.vixPc = L.c; else atr.a[s] = { atr: +(tr / 14).toFixed(4), pc: L.c };
+      } catch (e) { }
+      await sleep(100);
+    }
+    if (atr.a.SPY) atr.spyAtrPct = atr.a.SPY.atr / atr.a.SPY.pc * 100;
+  }
+  fs.writeFileSync(path.join(out, 'atr.json'), JSON.stringify(atr));
   fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({ updated: Date.now(), symbols: syms }));
   console.log(`${ok}/${syms.length} titres récupérés`);
 })();

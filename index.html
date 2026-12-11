@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612101358">
+<meta name="appv" content="202612101926">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -26,7 +26,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #posf{flex-wrap:wrap}#posf input{min-width:96px;flex:1}#posf select,#posf button{flex:1}
 #tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-bottom:1px solid var(--line);z-index:40}
 #tabs button{border:0;border-radius:0;min-height:54px;font-weight:600;color:var(--mut);background:var(--bg)}#tabs button.on{color:var(--co);box-shadow:inset 0 -3px 0 var(--co)}
-[data-pg]{display:none}body[data-tab=dec] [data-pg~=dec],body[data-tab=mkt] [data-pg~=mkt],body[data-tab=news] [data-pg~=news],body[data-tab=set] [data-pg~=set]{display:revert}
+[data-pg]{display:none}body[data-tab=dec] [data-pg~=dec],body[data-tab=mkt] [data-pg~=mkt],body[data-tab=news] [data-pg~=news],body[data-tab=set] [data-pg~=set],body[data-tab=agg] [data-pg~=agg]{display:revert}
 section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -109,7 +109,7 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
   <div class="wrap" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="refresh" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">↻ Actualiser</button><button type="button" id="wake" style="min-height:36px;font-size:14px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)">Garder l'écran allumé</button></div>
 </header>
 <div class="alert" id="alert" role="alert"></div>
-<nav id="tabs" role="tablist"><button data-t="dec" class="on">Décider</button><button data-t="mkt">Marché</button><button data-t="news">Nouvelles</button><button data-t="set">Réglages</button></nav>
+<nav id="tabs" role="tablist"><button data-t="dec" class="on">Décider</button><button data-t="mkt">Marché</button><button data-t="agg">⚡ Agressif</button><button data-t="news">Nouvelles</button><button data-t="set">Réglages</button></nav>
 <div id="dlg" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px">
   <form id="dlgf" style="background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;width:min(380px,100%);display:grid;gap:10px">
     <b id="dlgt" style="font-size:18px"></b>
@@ -155,6 +155,7 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
 </style>
 <section data-pg="dec" class="band" style="padding-bottom:0"><div class="wrap">
   <h2>Que faire maintenant ?</h2>
+  <div id="aggtip" style="display:none;margin:0 0 10px"></div>
   <div class="act" id="act"><div class="at">Analyse en cours…</div></div>
   <h2 style="margin-top:18px">Mes positions</h2>
   <ul class="news" id="pos"></ul>
@@ -237,6 +238,34 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
 <section data-pg="dec" class="band" style="padding-top:0"><div class="wrap">
   <h2>Indicateurs du moment</h2>
   <div class="grid" id="ind"></div>
+</div></section>
+
+<section data-pg="agg" class="band"><div class="wrap">
+  <h2>Mode agressif : le plus fort du jour</h2>
+  <div id="aggmode" class="box" style="margin:8px 0 12px"><p class="meta">Chargement…</p></div>
+  <div class="act" id="aggact"><div class="at">Chargement…</div></div>
+  <h2 style="margin-top:18px">Classement en direct</h2>
+  <p class="meta" style="margin:-4px 0 6px">Force = hausse depuis la veille, en « journées normales » de mouvement (1 = un jour moyen complet). Elle compare une action calme et un FNB à levier sur la même échelle.</p>
+  <ul class="news" id="agglist"></ul>
+  <div class="box" style="margin-top:16px">
+    <p style="margin:0 0 6px"><b>La règle, toujours la même :</b></p>
+    <ol style="margin:0;padding-left:20px">
+      <li>À <b>10 h 35</b>, l'appli prend le titre le plus fort parmi 30 (actions, FNB de secteur et FNB inversés à levier comme SQQQ ou SOXS pour les jours de baisse). Plus fort = la plus grande hausse depuis la veille, mesurée en « journées normales » de mouvement (ATR), et au-dessus du VWAP.</li>
+      <li>Achat tout de suite. Stop juste sous le VWAP, placé dès l'achat.</li>
+      <li>On ne vend pas à un objectif : on laisse courir jusqu'à <b>15 h 50</b>, puis on vend tout. Rien n'est gardé la nuit.</li>
+      <li>Période agitée : mise normale, un choix chaque jour. Période calme : seulement si le titre est franchement fort et dans le sens du marché, et à demi-mise.</li>
+    </ol>
+  </div>
+  <div class="box" style="margin-top:12px">
+    <p style="margin:0 0 6px"><b>Test sur 60 jours (17 sept. au 10 déc. 2026), frais non déduits :</b></p>
+    <ul style="margin:0;padding-left:20px">
+      <li>Jours agités (27) : 26 achats, 50 % gagnants, <b>+0,93 % en moyenne par jour</b>, pire recul cumulé −4,6 %.</li>
+      <li>Jours calmes (33) : avec la même règle, +0,04 % en moyenne, donc aucun avantage. Avec le filtre strict : 23 achats, +0,21 % en moyenne.</li>
+      <li>9 décembre : MU choisi (+1,7 % de 10 h 35 à la fermeture). La plus grosse partie de sa hausse de +11 % s'est faite dans les 5 premières minutes : aucune méthode intrajournée ne l'attrape sans être déjà acheté.</li>
+      <li>10 décembre : SPXS choisi (+3,7 %) ; SQQQ était deuxième (+4,3 %).</li>
+    </ul>
+    <p class="meta" style="margin:8px 0 0">À essayer d'abord en petit : 60 jours, c'est peu, et la période agitée testée (novembre–décembre) est une seule vague. Les ouvertures de position avant 10 h 30, les cassures du premier quart d'heure et les achats à 11 h ont tous perdu dans ce même test. Les FNB à levier x3 se vendent le jour même : gardés plusieurs jours, ils perdent de la valeur même si l'indice ne bouge pas.</p>
+  </div>
 </div></section>
 
 <section data-pg="news" class="band" style="padding-top:0"><div class="wrap cols">
@@ -1066,6 +1095,66 @@ function renderAction(list){
   el.className='act '+cls;el.innerHTML=h;const gd=$('godet');if(gd)gd.onclick=()=>$('dtitle').scrollIntoView({behavior:'smooth'});
 }
 /* ---------- mes positions ---------- */
+
+/* ---------- mode agressif ---------- */
+const AGG=['MU','NVDA','AMD','AVGO','AAPL','MSFT','TSLA','META','AMZN','GOOGL','SMCI','PLTR','INTC','ARM','JPM','XOM','LLY','NFLX','SOXS','SOXL','SQQQ','TQQQ','SPXS','SPXL','SPY','QQQ','SMH','XLF','XLE','IWM'];
+const AGG_INV=new Set(['SQQQ','SOXS','SPXS']);
+const A={sum:null,atr:null,bars:{},busy:false,at:0};
+const nyDay=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+async function aggJ(f){try{const r=await fetch(DATA_BASE+f+'?v='+Math.floor(Date.now()/12e4));return r.ok?await r.json():null}catch(e){return null}}
+function aggFav(){const a=A.atr;if(!a)return null;const v=a.vixPc,sp=a.spyAtrPct;return {fav:(v>=20)||(sp>=1.2),v,sp,vl:A.sum&&A.sum.vix&&A.sum.vix.c}}
+// mesure d'un titre jusqu'à la minute mm (heure de New York) ; bars 1 min de la séance
+function aggMeasure(sym,mm){const bars=A.bars[sym],a=A.atr&&A.atr.a[sym];if(!bars||!bars.length||!a)return null;
+  const b=bars.filter(x=>nyM(x[0])<mm);if(b.length<5)return null;let pv=0,vv=0,ab=0;const vw=[];
+  b.forEach(x=>{pv+=(x[2]+x[3]+x[4])/3*x[5];vv+=x[5];const w=vv?pv/vv:x[4];vw.push(w);if(x[4]>w)ab++});
+  const L=b[b.length-1],c=L[4],o=b[0][1],w=vw[vw.length-1];const sO=(c-o)/a.atr,sP=(c-a.pc)/a.atr;
+  return {sym,c,w,sc:Math.min(sO+.3,sP),sP,above:ab/b.length,atr:a.atr,pc:a.pc,t:L[0]}}
+function aggPick(mm,fav){const spy=aggMeasure('SPY',mm),spUp=spy?spy.c>spy.w:null;
+  const all=AGG.map(s=>aggMeasure(s,mm)).filter(Boolean).sort((x,y)=>y.sc-x.sc);
+  const ok=all.filter(x=>{if(x.c<=x.w)return false;const stop=x.w-.1*x.atr,R=(x.c-stop)/x.c;if(R<=0||R>(fav?.2:.05))return false;
+    if(fav)return true;if(x.sc<.3||x.above<.5)return false;if(x.sym==='SPY'||spUp==null)return true;return AGG_INV.has(x.sym)?!spUp:spUp});
+  return {all,ok,best:ok[0]||null,spUp}}
+async function aggLoad(full){if(A.busy)return;A.busy=true;try{
+  const [sm,at]=await Promise.all([aggJ('summary.json'),aggJ('atr.json')]);if(sm)A.sum=sm;if(at)A.atr=at;
+  if(full){for(let i=0;i<AGG.length;i+=6){await Promise.all(AGG.slice(i,i+6).map(async s=>{const j=await aggJ(encodeURIComponent(s)+'.json');if(j&&j.bars){const d=j.bars.length?nyDay(j.bars[j.bars.length-1][0]):null;A.bars[s]=j.bars.filter(x=>nyDay(x[0])===d&&nyM(x[0])>=570&&nyM(x[0])<960)}}))}A.at=Date.now()}
+}finally{A.busy=false}renderAgg()}
+function renderAgg(){const F=aggFav();const mode=$('aggmode'),act=$('aggact'),tip=$('aggtip');if(!mode)return;
+  if(!F){mode.innerHTML='<p class="meta">Données de volatilité pas encore disponibles (elles arrivent avec la prochaine mise à jour, aux 5 minutes pendant la séance).</p>';act.className='act wt';act.innerHTML='<div class="at">Patiente</div>';return}
+  const vtxt=`VIX ${F.v!=null?f2(F.v):'—'} hier soir${F.vl?` · ${f2(F.vl)} maintenant`:''} · S&amp;P 500 bouge en moyenne ${F.sp!=null?F.sp.toFixed(1).replace('.',','):'—'} % par jour`;
+  mode.innerHTML=F.fav?`<b style="color:var(--up)">⚡ Période agitée : mode agressif conseillé.</b><div class="meta">${vtxt}. Seuil : VIX 20 ou plus, ou 1,2 % de mouvement quotidien. C'est dans ces périodes que la règle a gagné au test.</div>`
+    :`<b>Période calme : le mode agressif n'a pas d'avantage démontré.</b><div class="meta">${vtxt}. Seulement les cas les plus nets, à demi-mise. Reste sur l'onglet Décider pour le reste.</div>`;
+  const today=nyDay(Date.now()),{wd,m}=NY(Date.now()),wk=wd==='Sat'||wd==='Sun',sday=Object.values(A.bars)[0]&&Object.values(A.bars)[0].length?nyDay(Object.values(A.bars)[0].at(-1)[0]):null,live=sday===today&&!wk&&m>=570&&m<closeMin();
+  const PICK=635;let pk=null;const saved=(()=>{try{return JSON.parse(ls.get('aggpick')||'null')}catch(e){return null}})();
+  const haveBars=Object.keys(A.bars).length>10;
+  if(haveBars&&sday){const lastM=Math.max(...Object.values(A.bars).map(b=>b.length?nyM(b.at(-1)[0]):0));
+    if(lastM>=PICK-1||(sday!==today)){if(saved&&saved.day===sday)pk=saved;else{const r=aggPick(PICK,F.fav);if(r.best){const b=r.best;pk={day:sday,sym:b.sym,e:+b.c.toFixed(2),stop:+(b.w-.1*b.atr).toFixed(2),fav:F.fav};if(sday===today)ls.set('aggpick',JSON.stringify(pk))}else pk={day:sday,none:true}}}}
+  // classement en direct
+  const now=aggPick(live?m+1:1e4,F.fav);
+  const upd=A.sum&&A.sum.updated,age=upd?Math.round((Date.now()-upd)/6e4):null;
+  $('agglist').innerHTML=(upd?`<li><div class="meta">Données de ${hm(upd)}${live&&age>15?` : <b style="color:var(--wait)">en retard de ${age} min</b> (le serveur gratuit de GitHub prend parfois du retard ; vérifie le prix chez ton courtier)`:''}</div></li>`:'')+(haveBars?now.all.slice(0,8).map((x,i)=>{const ok=now.ok.includes(x);return `<li><span class="tag ${ok?'up':''}" style="min-width:2em;text-align:center">${i+1}</span><div><b>${esc(x.sym)}</b>${AGG_INV.has(x.sym)?` <span class="meta">(inversé x3 : monte quand ${x.sym==='SQQQ'?'le Nasdaq':x.sym==='SOXS'?'les semi-conducteurs':'le S&amp;P 500'} baisse${x.sym==='SOXS'?'nt':''})</span>`:''}<div class="meta">${f2(x.c)} $ · force ${x.sc>=0?'+':''}${(x.sc).toFixed(2).replace('.',',')} · ${x.c>x.w?'au-dessus du':'sous le'} VWAP${ok?'':' · ne passe pas le filtre'}</div></div></li>`}).join(''):'<li><div class="meta">Chargement des 30 titres…</div></li>');
+  const cap=parseFloat(ls.get('cap')||''),rp=parseFloat(ls.get('riskp')||'1')/(F.fav?1:2);
+  const qty=(e,st)=>cap>0&&e>st?Math.max(0,Math.min(Math.floor(cap*rp/100/(e-st)),Math.floor(cap/e))):null;
+  const px=s=>{const q=A.sum&&A.sum.q[s];const b=A.bars[s];return b&&b.length?b.at(-1)[4]:q?q.c:null};
+  let cls='wt',at='',body='',btn='';
+  if(wk||m<570||m>=closeMin()||!live&&sday!==today){
+    if(pk&&!pk.none&&sday){const p=px(pk.sym),r=p?(p/pk.e-1)*100:null;at=`Prochaine séance : choix à 10 h 35`;body=`<div>Dernière séance (${esc(sday)}) : le choix était <b>${esc(pk.sym)}</b> à ${f2(pk.e)} $ → ${f2(p)} $ à la fermeture (${r==null?'—':(r>=0?'+':'')+r.toFixed(1).replace('.',',')+' %'}).</div>`}
+    else{at='Prochaine séance : choix à 10 h 35';body='<div class="meta">Le marché est fermé. Reviens à 10 h 35 (heure de Montréal).</div>'}}
+  else if(m<PICK){at='Attends 10 h 35';const b=now.best;body=`<div>Avant 10 h 30, les achats rapides ont perdu au test : on laisse la journée choisir son camp.</div>${b?`<div class="meta" style="margin-top:6px">Pour l'instant, le plus fort : <b>${esc(b.sym)}</b> (${f2(b.c)} $). Ça peut encore changer.</div>`:''}<div class="meta">Le choix se fait dans ${PICK-m} min.</div>`}
+  else if(pk&&pk.none){at=F.fav?'Aucun titre au-dessus de son VWAP':'Pas d\'achat agressif aujourd\'hui';body=`<div>${F.fav?'Rare : tout le marché est sous son prix moyen. Pas d\'achat.':'Période calme et aucun titre ne passe le filtre strict : l\'avantage n\'existe pas aujourd\'hui. Utilise l\'onglet Décider.'}</div>`}
+  else if(pk){const p=px(pk.sym),r=p?(p/pk.e-1)*100:null;const b=A.bars[pk.sym]||[];const hit=b.some(x=>nyM(x[0])>=PICK&&x[3]<=pk.stop);const n=qty(pk.e,pk.stop);
+    if(m>=closeMin()-10){cls='dn';at=`Vendre tout ${pk.sym} maintenant`;body=`<div>Fin de séance : le mode agressif ne garde rien la nuit.</div>`}
+    else if(hit){cls='dn';at=`Stop touché sur ${pk.sym}`;body=`<div>Le prix est passé sous ${f2(pk.stop)} $ : si tu l'avais, vends tout. On ne rachète pas aujourd'hui.</div>`}
+    else if(m<PICK+15){cls=pk.fav?'up':'upl';at=`Acheter ${pk.sym}${pk.fav?'':' (demi-mise)'}`;body=`<div>Prix du choix ${f2(pk.e)} $ (maintenant ${f2(p)} $). <b>Stop ${f2(pk.stop)} $</b>, à placer tout de suite. Pas d'objectif : vente de tout à 15 h 50.</div>${n!=null?`<div class="meta">Taille : ${n} action(s), soit ${rp.toString().replace('.',',')} % de ton capital en risque.</div>`:'<div class="meta">Entre ton capital dans Réglages pour avoir le nombre d\'actions.</div>'}${AGG_INV.has(pk.sym)?'<div class="meta">FNB inversé à levier : certains courtiers le refusent dans un REER. À vendre aujourd\'hui, jamais gardé plusieurs jours.</div>':''}`;
+      btn=`<button type="button" class="actb" data-bought='${esc(JSON.stringify({sym:pk.sym,p:pk.e,stop:pk.stop,tgt:+(pk.e+3*(pk.e-pk.stop)).toFixed(2),q:n||0,agg:1}))}'>J'ai acheté</button>`}
+    else{cls='wt';at=`Garder ${pk.sym} jusqu'à 15 h 50`;body=`<div>Choix de 10 h 35 : ${f2(pk.e)} $ → ${f2(p)} $ (${r==null?'—':(r>=0?'+':'')+r.toFixed(1).replace('.',',')+' %'}). Stop ${f2(pk.stop)} $.</div><div class="meta">Pas encore acheté ? Entrer plus tard a donné de moins bons résultats au test (achat à 11 h : perdant). Mieux vaut attendre demain.</div>`;
+      btn=`<button type="button" class="actb" data-bought='${esc(JSON.stringify({sym:pk.sym,p:+(p||pk.e).toFixed(2),stop:pk.stop,tgt:+(pk.e+3*(pk.e-pk.stop)).toFixed(2),q:qty(p||pk.e,pk.stop)||0,agg:1}))}'>J'ai acheté</button>`}}
+  else{at='Choix en préparation';body='<div class="meta">Les données arrivent aux 5 minutes. Reviens dans quelques minutes.</div>'}
+  act.className='act '+cls;act.innerHTML=`<div class="at">${esc(at)}</div>${body}${btn?'<div style="margin-top:8px">'+btn+'</div>':''}`;
+  if(tip){tip.style.display=F.fav&&!wk?'block':'none';tip.innerHTML=`<button type="button" class="actb" id="aggtipb" style="width:100%;text-align:left">⚡ Période agitée : l'onglet Agressif ${pk&&!pk.none&&pk.day===today?`a choisi <b>${esc(pk.sym)}</b> aujourd'hui`:'choisit le plus fort du jour à 10 h 35'} ›</button>`}}
+document.addEventListener('click',e=>{if(e.target.closest('#aggtipb'))setTab('agg')});
+aggLoad(false).then(()=>aggLoad(true));setInterval(()=>{const vis=document.body.dataset.tab==='agg';const {m}=NY(Date.now());aggLoad(vis||(m>=630&&m<650))},5*60e3);
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t="agg"]');if(b&&Date.now()-A.at>60e3)aggLoad(true)});
+
 let toastT;function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',3500)}
 let dlgOk=null;
 function openDlg(t,px,q,stop,ok,ch){$('dlgch').innerHTML=(ch||[]).filter(c=>c[1]>0).map(c=>`<button type="button" data-dv="${(+c[1]).toFixed(2)}" style="min-height:36px;font-size:14px">${esc(c[0])} ${f2(c[1])}</button>`).join('');$('dlgt').textContent=t;$('dlgpx').value=px!=null?(+px).toFixed(2):'';$('dlgq').value=q||'';$('dlgstopl').style.display=stop===undefined?'none':'';$('dlgstop').value=stop?(+stop).toFixed(2):'';dlgOk=ok;$('dlg').style.display='flex';setTimeout(()=>$('dlgpx').select(),50)}
@@ -1092,6 +1181,8 @@ function sellCheck(p){
   const b=p.sym===S.sym?S.bars:S.mb[p.sym],Z=b&&b.length>21?zones(b):null,L=b?b.length-1:0;
   if(p.overnight&&p.at<new Date().setHours(0,0,0,0)&&phase()==='pre')return null;
   if(p.stop&&px<=p.stop)return ['Stop touché',`Prix ${f2(px)} sous ton stop ${f2(p.stop)} : vends tout pour limiter la perte.`,'full'];
+  if(p.agg){if(open&&m>=closeMin()-10)return ['Fin de séance (mode agressif)','Vends tout avant la fermeture : rien n\'est gardé la nuit.','full'];
+    const bn=S.news.find(n=>n.big&&n.s<-.15&&Date.now()-n.at<20*60e3&&n.who===p.sym);return bn?['Grosse nouvelle négative',bn.title,'full']:null}
   if(p.kind==='day'&&open&&m>=closeMin()-30&&!p.nightDone){const k=keepNight(p,px,Z);if(k)return ['Garder une partie ce soir',k.why,'night',k]}
   if(p.kind==='day'&&open&&m>=closeMin()-10)return ['Fin de séance','Day trading : ne garde rien après la fermeture.','full'];
   if(p.kind==='day'&&INV[p.sym]&&open&&m>=closeMin()-30)return ['FNB inversé','Ne jamais garder un FNB inversé après la fermeture.','full'];
