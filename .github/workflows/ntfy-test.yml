@@ -1,0 +1,14 @@
+name: Test des notifications
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/ntfy-test.yml']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          T=$(cat scripts/ntfy-topic.txt)
+          sleep 60
+          curl -s -H "Content-Type: application/json" -d "{\"topic\":\"$T\",\"title\":\"Radar : test réussi\",\"message\":\"Les alertes du mode Agressif arriveront ici, même écran verrouillé.\",\"priority\":4}" https://ntfy.sh/
