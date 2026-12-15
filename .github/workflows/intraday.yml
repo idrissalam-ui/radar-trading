@@ -1,31 +1,61 @@
 name: Historique du jour
+# Une seule exécution tourne en boucle pendant la séance (mise à jour toutes les 2 minutes environ).
+# Plusieurs heures de départ : GitHub retarde souvent les tâches planifiées.
 on:
   schedule:
-    - cron: '*/5 13-21 * * 1-5'
+    - cron: '0 12 * * 1-5'
+    - cron: '30 12 * * 1-5'
+    - cron: '0 13 * * 1-5'
+    - cron: '20 13 * * 1-5'
+    - cron: '0 14 * * 1-5'
+    - cron: '0 15 * * 1-5'
+    - cron: '0 17 * * 1-5'
+    - cron: '0 19 * * 1-5'
+    - cron: '30 21 * * 1-5'
   workflow_dispatch:
   push:
     paths: ['scripts/intraday.js', '.github/workflows/intraday.yml']
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: intraday
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node scripts/intraday.js out
-      - name: Publier sur la branche data
+      - name: Boucle pendant la séance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd out
-          git init -q
-          git checkout -q -b data
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -q -m "Historique du jour"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" data
+          start=$(date +%s)
+          publish() {
+            rm -rf pub && mkdir pub && cp -r out/data pub/ && cd pub
+            git init -q && git checkout -q -b data
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add . && git commit -q -m "Historique du jour"
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" data || true
+            cd ..
+          }
+          nym() { echo $((10#$(TZ=America/New_York date +%H)*60 + 10#$(TZ=America/New_York date +%M))); }
+          while true; do
+            t0=$(date +%s)
+            node scripts/intraday.js out || true
+            publish
+            m=$(nym); el=$(( $(date +%s) - start ))
+            # hors séance (avant 9 h 20 ou après 16 h 10, heure de New York) : une seule mise à jour
+            if [ $m -lt 560 ] || [ $m -ge 970 ]; then
+              if [ $m -lt 560 ] && [ $m -ge 480 ]; then sleep $(( (560 - m) * 60 )); continue; fi
+              break
+            fi
+            # limite de GitHub (6 h) : on relance une nouvelle exécution avant d'être coupé
+            if [ $el -gt 19800 ]; then gh workflow run intraday.yml -R ${{ github.repository }} --ref main || true; break; fi
+            w=$(( 120 - ($(date +%s) - t0) )); [ $w -gt 0 ] && sleep $w
+          done

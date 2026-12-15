@@ -4,11 +4,26 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const lists = [...html.matchAll(/\['([A-Z.]+)'(?:,'[A-Z.]+')*\]/g)].map(m => m[0].match(/[A-Z.]+/g)).flat();
 const extra = fs.existsSync(path.join(__dirname, 'symbols.txt')) ? fs.readFileSync(path.join(__dirname, 'symbols.txt'), 'utf8').split(/\s+/).filter(Boolean) : [];
 const etfs = [...html.matchAll(/\b([A-Z]{2,4}):\['/g)].map(m => m[1]);
-const syms = [...new Set([...lists, ...etfs, ...extra, 'SPY', 'QQQ'])].filter(s => /^[A-Z.]{1,6}$/.test(s));
+let syms = [...new Set([...lists, ...etfs, ...extra, 'SPY', 'QQQ'])].filter(s => /^[A-Z.]{1,6}$/.test(s));
+// Titres actifs du jour (Yahoo) : capte automatiquement les nouveaux titres et ceux qui bougent beaucoup
+async function hot() {
+  const add = [];
+  for (const id of ['most_actives', 'day_gainers', 'day_losers']) {
+    try {
+      const r = await fetch(`https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=40`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (!r.ok) continue;
+      const q = (await r.json()).finance.result[0].quotes || [];
+      q.filter(x => x.quoteType === 'EQUITY' && (x.regularMarketPrice || 0) >= 5 && (x.marketCap || 0) >= 2e9 && /^[A-Z.]{1,5}$/.test(x.symbol)).forEach(x => add.push(x.symbol));
+    } catch (e) { }
+  }
+  return add;
+}
 const out = path.join(process.argv[2] || 'out', 'data');
 fs.mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
+  const hotList = await hot(); const base = new Set(syms); syms = [...new Set([...syms, ...hotList])];
+  console.log(`${hotList.length} titres actifs du jour, ${syms.length - base.size} nouveaux`);
   let ok = 0; const summary = {};
   for (const s of syms) {
     for (const host of ['query1', 'query2']) {
@@ -52,6 +67,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (atr.a.SPY) atr.spyAtrPct = atr.a.SPY.atr / atr.a.SPY.pc * 100;
   }
   fs.writeFileSync(path.join(out, 'atr.json'), JSON.stringify(atr));
-  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({ updated: Date.now(), symbols: syms }));
+  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({ updated: Date.now(), symbols: syms, hot: hotList }));
   console.log(`${ok}/${syms.length} titres récupérés`);
 })();
