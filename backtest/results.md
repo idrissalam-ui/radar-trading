@@ -1,12 +1,12 @@
 # Test historique — Radar Day Trading
 
-Généré le 2026-12-15 10 h 10 min 25 s (heure de Montréal).
+Généré le 2026-12-15 11 h 12 min 00 s (heure de Montréal).
 
 Données : barres de 5 minutes des 60 derniers jours de bourse (Yahoo Finance), séance régulière seulement. Entrée au prix de clôture de la barre du signal, sortie au stop, à l'objectif ou à la clôture du jour. Frais de courtage et de conversion non déduits.
 
 ## MU
 
-Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -27.12 %.
+Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -25.90 %.
 
 ### Selon les réglages
 
@@ -56,7 +56,7 @@ Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -27.12 %.
 
 ## NVDA
 
-Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -46.71 %.
+Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -46.83 %.
 
 ### Selon les réglages
 
@@ -109,7 +109,7 @@ Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -46.71 %.
 
 ## AMD
 
-Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -33.54 %.
+Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -32.68 %.
 
 ### Selon les réglages
 
@@ -161,7 +161,7 @@ Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : -33.54 %.
 
 ## SOXS
 
-Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : +50.57 %.
+Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : +46.91 %.
 
 ### Selon les réglages
 
@@ -213,7 +213,7 @@ Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : +50.57 %.
 
 ## SQQQ
 
-Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : +42.66 %.
+Période : 2026-09-22 au 2026-12-15. Simplement garder le titre : +41.67 %.
 
 ### Selon les réglages
 
