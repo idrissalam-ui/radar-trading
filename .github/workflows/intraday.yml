@@ -14,7 +14,7 @@ on:
     - cron: '30 21 * * 1-5'
   workflow_dispatch:
   push:
-    paths: ['scripts/intraday.js', '.github/workflows/intraday.yml']
+    paths: ['scripts/intraday.js', 'scripts/notify.js', '.github/workflows/intraday.yml']
 permissions:
   contents: write
   actions: write
@@ -48,6 +48,7 @@ jobs:
           while true; do
             t0=$(date +%s)
             node scripts/intraday.js out || true
+            node scripts/notify.js out || true
             publish
             m=$(nym); el=$(( $(date +%s) - start ))
             # hors séance (avant 9 h 20 ou après 16 h 10, heure de New York) : une seule mise à jour
