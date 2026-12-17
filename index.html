@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612162151">
+<meta name="appv" content="202612162155">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -360,7 +360,7 @@ const PEERS={SOXS:['SMH','NVDA','MU'],SQQQ:['QQQ','NVDA','AAPL'],PSQ:['QQQ','AAP
 const peersFor=s=>{const v=ls.get('peers_'+s);if(v==null&&!PEERS[s]){const e=typeof sectOf==='function'?sectOf(s):null;if(e&&SECT[e])return [...SECT[e][1].filter(x=>x!==s).slice(0,3),e]}return v!=null?v.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase()).slice(0,5):(PEERS[s]||['SPY','QQQ'])};
 const NY=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return {wd:p.weekday,m:(+p.hour%24)*60+ +p.minute}};
 const session=t=>{const {wd,m}=NY(t);if(wd==='Sat'||wd==='Sun')return 'Fin de semaine';return m<570?'Avant ouverture':m>=960?'Après fermeture':'Pendant la séance'};
-const BIG=/(buyback|repurchase|rachat d'actions|lockup|earnings|quarterly results|guidance|forecast|acqui|merger|buyout|takeover|fda|sec |probe|investigat|lawsuit|sues|downgrade|upgrade|bankrupt|recall|ceo |resign|stock split|halt|offering|tariff|federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll)/i;
+const BIG=/(\$\s?\d+(?:\.\d+)?\s?(?:billion|bn|b\b)|billion|partnership|agreement|\bdeal\b|contract|strikes? deal|signs|invests?|investment|supply deal|order|soar|surg|jump|plung|tumbl|skyrocket|buyback|repurchase|rachat d'actions|lockup|earnings|quarterly results|guidance|forecast|acqui|merger|buyout|takeover|fda|sec |probe|investigat|lawsuit|sues|downgrade|upgrade|bankrupt|recall|ceo |resign|stock split|halt|offering|tariff|federal reserve|\bfed\b|powell|rate cut|rate hike|cpi|inflation|jobs report|payroll)/i;
 const POL=/(trump|white house|administration|government stake|equity stake|executive order|export control|export ban|export rule|chip ban|china|beijing|taiwan|sanction|embargo|tariff|trade war|trade deal|congress|senate|house committee|lawmakers|testif|hearing|commerce department|commerce secretary|antitrust|\bdoj\b|justice department|\bftc\b|regulator|chips act|subsid|national security|war\b|missile|strike on|invasion|shutdown|debt ceiling|opec|oil price)/i;
 const CRYPTO=/(bitcoin|\bbtc\b|crypto|ether(eum)?\b|stablecoin|tether|binance|coinbase|microstrategy|strategy inc|digital asset)/i;
 const CRYPTO_BIG=/(crash|plunge|tumble|plummet|sink|soar|surge|record|hack|exploit|collapse|bankrupt|liquidat|ban\b|crackdown|\bsec\b|etf|reserve|default|depeg)/i;
