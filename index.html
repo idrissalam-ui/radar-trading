@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="appv" content="202612151113">
+<meta name="appv" content="202612162151">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1240e0">
@@ -259,7 +259,7 @@ section[data-pg~=news][data-pg~=set] .cols{grid-template-columns:minmax(0,1fr)}
     <p style="margin:0 0 6px"><b>La règle, toujours la même :</b></p>
     <ol style="margin:0;padding-left:20px">
       <li>À <b>10 h 35</b>, l'appli prend le titre le plus fort parmi 30 (actions, FNB de secteur et FNB inversés à levier comme SQQQ ou SOXS pour les jours de baisse). Plus fort = la plus grande hausse depuis la veille, mesurée en « journées normales » de mouvement (ATR), et au-dessus du VWAP.</li>
-      <li>Achat tout de suite, au plus tard à 10 h 50, et seulement si le prix n'a pas déjà trop monté. Sinon : trop tard, on n'achète pas. Stop juste sous le VWAP, placé dès l'achat.</li>
+      <li>Achat tout de suite, au plus tard à 10 h 50, et seulement si le prix n'a pas déjà trop monté. Sinon : trop tard, on n'achète pas. Stop juste sous le VWAP (au moins un quart de journée normale sous le prix d'achat, pour ne pas sortir sur un simple bruit), placé dès l'achat.</li>
       <li>On ne vend pas à un objectif : on laisse courir jusqu'à <b>15 h 50</b>, puis on vend tout. Rien n'est gardé la nuit.</li>
       <li>Période agitée : mise normale, un choix chaque jour. Période calme : seulement si le titre est franchement fort et dans le sens du marché, et à demi-mise.</li>
     </ol>
@@ -1124,7 +1124,7 @@ function aggMeasure(sym,mm){const bars=A.bars[sym],a=A.atr&&A.atr.a[sym];if(!bar
   return {sym,c,w,sc:Math.min(sO+.3,sP),sP,above:ab/b.length,atr:a.atr,pc:a.pc,t:L[0]}}
 function aggPick(mm,fav){const spy=aggMeasure('SPY',mm),spUp=spy?spy.c>spy.w:null;
   const all=AGG.map(s=>aggMeasure(s,mm)).filter(Boolean).sort((x,y)=>y.sc-x.sc);
-  const ok=all.filter(x=>{if(x.c<=x.w)return false;const stop=x.w-.1*x.atr,R=(x.c-stop)/x.c;if(R<=0||R>(fav?.2:.05))return false;
+  const ok=all.filter(x=>{if(x.c<=x.w)return false;const stop=Math.min(x.w-.1*x.atr,x.c-.25*x.atr),R=(x.c-stop)/x.c;if(R<=0||R>(fav?.2:.05))return false;
     if(fav)return true;if(x.sc<.3||x.above<.5)return false;if(x.sym==='SPY'||spUp==null)return true;return AGG_INV.has(x.sym)?!spUp:spUp});
   return {all,ok,best:ok[0]||null,spUp}}
 async function aggLoad(full){if(A.busy)return;A.busy=true;try{
@@ -1140,7 +1140,7 @@ function renderAgg(){const F=aggFav();const mode=$('aggmode'),act=$('aggact'),ti
   const PICK=635;let pk=null;const saved=(()=>{try{return JSON.parse(ls.get('aggpick')||'null')}catch(e){return null}})();
   const haveBars=Object.keys(A.bars).length>10;
   if(haveBars&&sday){const lastM=Math.max(...Object.values(A.bars).map(b=>b.length?nyM(b.at(-1)[0]):0));
-    if(lastM>=PICK-1||(sday!==today)){if(saved&&saved.day===sday)pk=saved;else{const r=aggPick(PICK,F.fav);if(r.best){const b=r.best;pk={day:sday,sym:b.sym,e:+b.c.toFixed(2),stop:+(b.w-.1*b.atr).toFixed(2),fav:F.fav};if(sday===today)ls.set('aggpick',JSON.stringify(pk))}else pk={day:sday,none:true}}}}
+    if(lastM>=PICK-1||(sday!==today)){if(saved&&saved.day===sday)pk=saved;else{const r=aggPick(PICK,F.fav);if(r.best){const b=r.best;pk={day:sday,sym:b.sym,e:+b.c.toFixed(2),stop:+Math.min(b.w-.1*b.atr,b.c-.25*b.atr).toFixed(2),fav:F.fav};if(sday===today)ls.set('aggpick',JSON.stringify(pk))}else pk={day:sday,none:true}}}}
   // classement en direct
   const now=aggPick(live?m+1:1e4,F.fav);
   const upd=A.sum&&A.sum.updated,age=upd?Math.round((Date.now()-upd)/6e4):null;
